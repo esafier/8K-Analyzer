@@ -11,3 +11,5 @@ scramp>=1.4.5,<1.5
 python-dotenv==1.0.1
 pytest==8.3.4
 itsdangerous==2.2.0
+# eventstudy.py: bootstrap intervals and control matching.
+numpy>=1.26

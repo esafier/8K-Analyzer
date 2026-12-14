@@ -1,0 +1,48 @@
+name: Event study
+
+# Measures every stored signal against filings where no detector fired
+# (eventstudy.py). Read-only on the database, prices from Yahoo, no model
+# calls and no SEC traffic. The report is printed to the job log and uploaded
+# with one row per filing as an artifact.
+
+on:
+  workflow_dispatch:
+  # A workflow can only be dispatched by hand once it is on main. Until this
+  # branch merges, a push that touches the study runs it.
+  push:
+    branches: ["claude/pensive-lamport-rkoaab"]
+    paths: ["eventstudy.py", ".github/workflows/eventstudy.yml"]
+
+# Shares the outcome job's group: both walk Yahoo one ticker at a time.
+concurrency:
+  group: outcomes
+  cancel-in-progress: false
+
+jobs:
+  eventstudy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Run the event study
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python eventstudy.py --out eventstudy-report.md --csv eventstudy-events.csv
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eventstudy
+          path: |
+            eventstudy-report.md
+            eventstudy-events.csv
+          retention-days: 14
