@@ -94,6 +94,16 @@ def test_unpriced_ticker_is_counted_not_dropped():
     assert "NOPE" in report
 
 
+def test_too_recent_event_is_not_reported_as_a_pricing_gap():
+    events = [_event(1, "NEWCO", DAYS[-2], "NO_SUCCESSOR", "BEARISH")]
+    today = DAYS[-1]
+    es.price_events(events, {"NEWCO": dict(SPY)}, SPY, today)
+    report = es.build_report(events, {}, SPY, today)
+    assert events[0]["priced"] is False
+    assert "Too recent for a 7-day mark | 0 | 1" in report
+    assert "Tickers with no price history" not in report
+
+
 def _universe(drift, signal_extra, n_controls=120, n_signals=40):
     """Controls and signal filings that all drift `drift`%/day vs a flat SPY;
     signal filings drift a further `signal_extra`."""

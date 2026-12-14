@@ -489,13 +489,22 @@ def build_report(events, series, spy, today, seed=0):
     out = [f"# Event study — {today}", ""]
 
     # --- coverage ---------------------------------------------------------
-    unpriced = [e for e in events if not e["priced"]]
+    # An event too recent for its first mark is not a pricing failure. Only an
+    # event old enough to have a 7-day mark and still unpriced is a real gap.
+    def _due(e):
+        entry = e["entry"].get("tradable") or e["entry"].get("filing")
+        return bool(entry) and _add_days(entry, min(HORIZONS)) < today
+    too_new = [e for e in events if not e["priced"] and not _due(e)]
+    unpriced = [e for e in events if not e["priced"] and _due(e)]
+    new_ids, gap_ids = {id(e) for e in too_new}, {id(e) for e in unpriced}
     out += ["## Coverage", "", _table(
         ["", "Controls (8-K, no signal)", "Signal filings"],
         [["Loaded", len(controls), len(flagged)],
          ["Priced", sum(e["priced"] for e in controls), sum(e["priced"] for e in flagged)],
+         ["Too recent for a 7-day mark",
+          sum(id(e) in new_ids for e in controls), sum(id(e) in new_ids for e in flagged)],
          ["No price history (reported, not scored)",
-          sum(not e["priced"] for e in controls), sum(not e["priced"] for e in flagged)],
+          sum(id(e) in gap_ids for e in controls), sum(id(e) in gap_ids for e in flagged)],
          ["Priced from a delisted series' last close",
           sum(e["terminal"] for e in controls), sum(e["terminal"] for e in flagged)],
          ["Unknown market cap (no cap bucket to match in)",
