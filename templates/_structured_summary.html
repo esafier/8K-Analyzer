@@ -88,6 +88,7 @@
             {% if c.grant_value %}<br><span class="text-muted small">Value: {{ c.grant_value }}</span>{% endif %}
             {% if c.vesting_schedule %}<br><span class="text-muted small">Vesting: {{ c.vesting_schedule }}</span>{% endif %}
             {% if c.performance_hurdles %}<br><span class="text-muted small">Hurdles: {{ c.performance_hurdles }}</span>{% endif %}
+            {% if c.milestone_goals is iterable and c.milestone_goals is not string %}{% for g in c.milestone_goals if g is mapping and g.goal %}<br><span class="text-muted small">Pays on: <b>{{ g.goal }}</b>{% if g.deadline %} by {{ g.deadline }}{% endif %}{% if g.vest_pct %} ({{ g.vest_pct }}% of award){% endif %}</span>{% endfor %}{% endif %}
             {% if c.stock_price_targets %}<br><span class="text-muted small">Price targets: <b>{{ c.stock_price_targets }}</b></span>{% endif %}
             {% if c.grant_date and c.grant_date != c.filing_date %}<br><span class="text-muted small">Granted: {{ c.grant_date }}</span>{% endif %}
           </li>

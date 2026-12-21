@@ -14,7 +14,8 @@ Two theses drive everything:
 - **BULLISH — board conviction via comp design:** vesting hurdles requiring
   real appreciation from today's price, off-cycle or oversized grants, grants
   dated just before a scheduled report, comp shifted to long-vesting at-risk
-  equity.
+  equity, and pay tied to a **specific disclosed goal** (a named event, a
+  quantity, a named financial figure) rather than to a metric.
 
 The governing constraint: **precision over recall.** A signal that fires on a
 quarter of all filings is worse than no signal, because it trains the user to
@@ -86,6 +87,12 @@ Both instances of this pattern produced false positives on 20%+ of filings:
   disagreement". The word is not the event.
 - Every employment agreement **defines** "Cause" as a contractual term, so
   the phrase appears in filings where nobody was fired.
+
+- Nearly every award vests on "performance goals" or "revenue and EBITDA
+  targets". That names a metric. `milestone_goals` lists a goal only when the
+  filing states it (FDA approval of X, the 500th store, $1B of revenue), and
+  `signals._specific_goals` drops "to be established", redacted, and
+  "90% of budget" goals that slip through.
 
 Name extraction fields for the event (`disagreement_disclosed`,
 `terminated_for_cause`), never for the mention — and guard in code too.
@@ -162,6 +169,7 @@ python -m pytest tests/ -q                   # ~500 tests, SQLite (Postgres in C
 python rescore.py --dry-run                  # re-rank stored filings after a detector change — free
 python rescore.py --judge --since YYYY-MM-DD --dry-run  # count unjudged candidates before paying
 python reanalyze.py --since YYYY-MM-DD --dry-run  # find rows the pipeline never scored
+python reanalyze.py --milestones --dry-run   # rows whose milestone goals an older prompt flattened to text
 python bakeoff.py --n 50 --judge-n 20        # compare models on stored filings (spends ~$1)
 python backtest.py --days 30 --dry-run       # cost estimate first, always
 python form4.py --date YYYY-MM-DD --dry-run --no-judge   # Form 4 scan, no spend

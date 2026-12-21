@@ -104,6 +104,7 @@ Return ONLY valid JSON in exactly this shape:
       "vesting_years": null,
       "has_performance_condition": false,
       "operating_hurdles": "Revenue/EBITDA/EPS/FCF/milestone hurdles ONLY. Never stock price, market cap, or TSR. null if none.",
+      "milestone_goals": [{"goal": "FDA approval of XYZ-101", "kind": "regulatory", "target_value": null, "target_unit": null, "deadline": "YYYY-MM-DD or null", "vest_pct": null, "already_announced_transaction": null}],
       "market_based_targets": {
         "stock_price": "Per-share price target(s) or option exercise price(s), quoted. null if none.",
         "market_cap": "Market-capitalization target. null if none.",
@@ -179,6 +180,27 @@ Empty arrays mean no events of that type. null means the filing did not say.
 **hurdle_prices** — every per-share dollar figure the stock must reach, as bare numbers: [60, 75, 85]. Include option exercise prices. Empty when there are none.
 
 **price_hurdles** — one entry per stock-price tier of THIS award: the price as a bare number, the percent of the award that vests at that tier (vest_pct), and the unit count for the tier if the filing gives one. "30% vests at $21.50, 30% at $41.00, the remaining 40% at $61.50" → three entries with vest_pct 30, 30, 40. "Three equal tranches" → 33.33 each. vest_pct null when the filing doesn't say. Never list an option's exercise price here — that goes in exercise_price. Empty when the award has no price hurdle.
+
+**milestone_goals** — the specific, disclosed goals THIS award pays on. EMPTY BY DEFAULT.
+
+Read this one carefully, because the default answer is an empty list. Nearly every equity award says it vests "upon achievement of performance goals", "based on revenue and Adjusted EBITDA", or "subject to performance criteria established by the Compensation Committee". **Those sentences name a metric or a category. They do not state a goal. List nothing for them.** Describe them in operating_hurdles instead.
+
+List a goal only when the filing states what must actually happen — an event, or a number:
+- A named event: "FDA approval of XYZ-101", "first commercial sale of the Model 2", "completion of the spin-off of the Industrial segment", "listing on Nasdaq", "start of production at the Reno plant".
+- A specific quantity: "opening of the 500th store", "10,000 vehicles delivered", "2 million subscribers", "50 MW of installed capacity".
+- A named financial figure: "cumulative revenue of $1.0 billion", "Adjusted EBITDA of $250 million in fiscal 2028", "net leverage below 3.0x". The number must be in the filing. "Revenue targets" with no number is not a goal. Neither is a percentage of a figure the filing does not give: "90% of budgeted revenue" or "100% of the fiscal 2027 Plan" names no number.
+
+Leave the list empty when the filing says the goals are redacted, confidential, or to be set later, even if it names their subject ("development milestones for critical R&D programs").
+
+One entry per goal:
+- **goal** — what must happen, in the filing's own terms, 15 words or fewer, including the number and its unit when there is one. No stock price, market cap, or TSR conditions (those go in market_based_targets and price_hurdles). No continued-employment or time-vesting conditions.
+- **kind** — "regulatory" (approvals, clearances, licences), "product" (launches, clinical or technical milestones), "operational" (units, stores, customers, capacity, production), "transaction" (an acquisition, sale, spin-off, IPO, listing, financing), "financial" (revenue, EBITDA, EPS, cash flow, margin, leverage figures), or "other".
+- **target_value** / **target_unit** — the number as a bare numeric (1000000000 for "$1.0 billion") and what it counts ("USD revenue", "stores", "subscribers"). Both null for a pure event.
+- **deadline** — the last date the goal can be met, when the filing states it or it follows directly from a stated period. null otherwise.
+- **vest_pct** — the percent of this award that depends on this goal, when the filing says. null otherwise.
+- **already_announced_transaction** — for kind "transaction" only: true when the goal is closing a deal the company has ALREADY signed or publicly announced (a bonus payable "upon consummation of the Merger"), false when the deal has not been announced, null when the filing does not make it clear or the goal is not a transaction.
+
+When goals exist, has_performance_condition is true. When in doubt whether the filing states the goal or only refers to one, leave the list empty.
 
 **performance_period_years** — how long the price hurdles can be met, in years ("five-year performance period" → 5). null when not stated. Not the same as vesting_years when time-vesting continues after a hurdle is met.
 

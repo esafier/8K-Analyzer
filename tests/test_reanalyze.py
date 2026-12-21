@@ -213,3 +213,21 @@ def test_market_targets_mode_skips_the_universe_gate_and_is_idempotent(tmp_sqlit
     assert stats["scored"] == 1
     assert database.get_filing_by_id(row_id)["pipeline_version"] == PIPELINE_VERSION
     assert reanalyze.rows_stale_market_targets() == []          # a rerun pays for nothing
+
+
+# --- --milestones: re-extract for MILESTONE_CONVICTION ----------------------
+
+def _comp(hurdle):
+    return {"comp_events": [{"executive": "Jane Doe", "operating_hurdles": hurdle}]}
+
+
+def test_milestones_mode_selects_only_stale_rows_with_hurdle_text(tmp_sqlite_db):
+    from config import PIPELINE_VERSION
+    stale = _insert("ms-1", pipeline_version="v4.5-signals",
+                    structured=_comp("FDA approval of XYZ-101"))
+    _insert("ms-2", pipeline_version=PIPELINE_VERSION, structured=_comp("FDA approval"))
+    _insert("ms-3", pipeline_version="v4.5-signals", structured=_comp(None))   # no hurdle
+    _insert("ms-4", pipeline_version="v4.5-signals", structured={"comp_events": []})
+
+    assert [r["id"] for r in reanalyze.rows_stale_milestones()] == [stale]
+    assert reanalyze.run(milestones=True, dry_run=True)["candidates"] == 1
