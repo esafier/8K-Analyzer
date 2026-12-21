@@ -26,6 +26,7 @@ is a usable answer; "no signal" with no reason looks like a bug.
 
 import json
 import os
+import re
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 
@@ -961,6 +962,137 @@ def _detect_comp_mix_to_equity(facts, context):
     return out
 
 
+# Goal text that names a category of goal rather than a goal. "Performance
+# goals to be established by the Committee" is in a large share of award
+# agreements and discloses nothing.
+_UNSET_GOAL_WORDS = (
+    "to be determined", "to be established", "to be set", "to be approved",
+    "to be agreed", "as determined by", "as established by", "as may be determined",
+    "as may be established", "tbd", "not disclosed", "not specified", "not stated", "not provided", "unspecified",
+    "redacted",
+)
+# "90% of budgeted revenue" has a digit in it and still discloses nothing: the
+# budget is the number, and the filing doesn't give it.
+_RELATIVE_TO_UNDISCLOSED = re.compile(
+    r"%\s*(?:or more\s*)?(?:of|to)\b[^.;]*\b(?:plan|budget|budgeted|target|targets|goal|goals)\b",
+    re.IGNORECASE)
+# Stock-price conditions are HURDLE_CONVICTION's job, measured against today's
+# price; service conditions are not goals at all.
+_MARKET_GOAL_WORDS = ("stock price", "share price", "trading price", "closing price", "vwap",
+                      "market cap", "tsr", "shareholder return", "stockholder return")
+_SERVICE_GOAL_WORDS = ("continued employment", "continued service", "continuous employment",
+                       "continuous service", "remaining employed", "remains employed")
+_EXIT_PAY_WORDS = ("severance", "separation", "termination", "accelerat", "consulting",
+                   "transition")
+
+
+def _specific_goals(event):
+    """The goals of one award that are concrete enough to be a signal.
+
+    The extraction prompt is told to list a goal only when the filing states
+    the actual target. This is the second guard: the same "mentions X" trap
+    that produced `disagreement` and `Cause` false positives applies to
+    "performance goals", a phrase in nearly every equity award ever filed.
+    """
+    goals = event.get("milestone_goals")
+    if not isinstance(goals, list):
+        return []
+    out = []
+    for entry in goals:
+        if not isinstance(entry, dict):
+            continue
+        text = " ".join(str(entry.get("goal") or "").split())
+        lowered = text.lower()
+        if len(text) < 4:
+            continue
+        if any(w in lowered for w in _UNSET_GOAL_WORDS + _MARKET_GOAL_WORDS + _SERVICE_GOAL_WORDS):
+            continue
+        if _RELATIVE_TO_UNDISCLOSED.search(text):
+            continue
+        kind = str(entry.get("kind") or "").strip().lower()
+        # A bonus for closing a deal the company has already announced pays
+        # for showing up, not for a view about the business.
+        if _truthy(entry.get("already_announced_transaction")):
+            continue
+        # "Revenue targets" is a metric. "$1.0 billion of revenue" is a goal.
+        if kind == "financial" and _num(entry.get("target_value")) is None \
+                and not re.search(r"\d", text):
+            continue
+        out.append({
+            "goal": text, "kind": kind or None,
+            "target_value": _num(entry.get("target_value")),
+            "target_unit": entry.get("target_unit"),
+            "deadline": entry.get("deadline") or None,
+            "vest_pct": _num(entry.get("vest_pct")),
+        })
+    return out
+
+
+def _detect_milestone_conviction(facts, context):
+    """Pay that vests when a specific, disclosed thing happens.
+
+    The price-hurdle detector reads the board's price target. This reads its
+    operating plan: an award that pays on FDA approval of a named drug by a
+    date, the 500th store, or $1B of revenue by 2028 tells the reader what the
+    board believes is achievable and by when, in the one document where it had
+    to commit to it.
+
+    What keeps it rare is that the goal must be stated. Awards "based on
+    revenue and EBITDA goals" are the default design everywhere and carry no
+    information; they never reach this detector because the extraction lists
+    no goal for them, and `_specific_goals` drops any that slip through.
+
+    Also silent, each a pattern that would otherwise fire constantly:
+      - an annual-cycle award whose only goals are financial figures, which is
+        a budget scorecard (`milestone_annual_financial_fires` in the config);
+      - severance and transition pay conditioned on finishing a task;
+      - awards to non-officers and directors.
+    """
+    out = []
+    annual_financial_fires = bool(THRESHOLDS.get("milestone_annual_financial_fires"))
+    for event in _list(facts, "comp_events"):
+        goals = _specific_goals(event)
+        if not goals or _role(event) not in CSUITE_ROLES:
+            continue
+        kind_text = f"{event.get('grant_type') or ''} {event.get('grant_rationale') or ''}".lower()
+        if any(word in kind_text for word in _EXIT_PAY_WORDS):
+            continue
+        annual = _truthy(event.get("is_annual_cycle"))
+        if annual and not annual_financial_fires and all(g["kind"] == "financial" for g in goals):
+            continue
+
+        # Lead with a dated goal: a deadline is what turns a hope into a plan.
+        lead = next((g for g in goals if g["deadline"]), goals[0])
+        recipients = _num(event.get("recipient_count"))
+        boosts = []
+        if lead["deadline"]:
+            boosts.append("dated")
+        if event.get("is_annual_cycle") is not None and not annual:
+            boosts.append("outside the annual cycle")
+        if _role(event) == "CEO" and recipients is not None and recipients <= 1:
+            boosts.append("sole recipient is the CEO")
+        severity = SEVERITIES["MILESTONE_CONVICTION"] + (1 if len(boosts) >= 2 else 0)
+
+        award = str(event.get("grant_value") or event.get("grant_type") or "award").strip()
+        grant_type = str(event.get("grant_type") or "").strip()
+        if grant_type and grant_type.lower() not in award.lower():
+            award = f"{award} {grant_type}"
+        share = f"{lead['vest_pct']:.0f}% of the award" if lead["vest_pct"] else ""
+        by = f" by {lead['deadline']}" if lead["deadline"] else ""
+        more = len(goals) - 1
+        tail = [t for t in (share, f"+{more} more goal{'s' if more > 1 else ''}" if more else "") if t]
+        out.append(Signal(
+            type="MILESTONE_CONVICTION",
+            direction="BULLISH",
+            severity=_clamp(severity),
+            evidence=(f"{_name(event, 'executive')}: {award} tied to {lead['goal']}{by}"
+                      + (f" ({'; '.join(tail)})" if tail else "")),
+            data={"executive": _name(event, "executive"), "role": _role(event),
+                  "goals": goals, "boosts": boosts},
+        ))
+    return out
+
+
 def _detect_insider_buy(facts, context):
     """Officers or directors buying stock with their own money.
 
@@ -1020,6 +1152,7 @@ DETECTORS = (
     _detect_oversized_grant,
     _detect_pre_earnings_grant,
     _detect_comp_mix_to_equity,
+    _detect_milestone_conviction,
     _detect_insider_buy,
 )
 
@@ -1057,9 +1190,10 @@ def _pass_reasons(facts, context):
 
     if comp_events and all(
         _truthy(e.get("is_annual_cycle")) and not (e.get("hurdle_prices") or [])
+        and not any(g["kind"] != "financial" for g in _specific_goals(e))
         for e in comp_events
     ):
-        reasons.append("Routine annual grants with no market-based hurdles")
+        reasons.append("Routine annual grants with no market-based hurdles or one-off milestones")
 
     if _truthy(flags.get("is_plan_share_increase")) and not departures and not comp_events:
         reasons.append("Equity-plan housekeeping (share reserve / ESPP amendment)")

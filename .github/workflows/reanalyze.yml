@@ -35,6 +35,10 @@ on:
         description: "Re-extract market-target rows scored by an older prompt (payoff ladder)"
         type: boolean
         default: false
+      milestones:
+        description: "Re-extract rows with operating hurdles scored by an older prompt (milestone goals)"
+        type: boolean
+        default: false
 
 concurrency:
   # Context building calls SEC; never overlap the daily job's rate limit.
@@ -69,7 +73,8 @@ jobs:
             --workers "${{ github.event.inputs.workers || '8' }}" \
             ${{ github.event.inputs.no_judge == 'true' && '--no-judge' || '' }} \
             ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }} \
-            ${{ github.event.inputs.market_targets == 'true' && '--market-targets' || '' }}
+            ${{ github.event.inputs.market_targets == 'true' && '--market-targets' || '' }} \
+            ${{ github.event.inputs.milestones == 'true' && '--milestones' || '' }}
 
       - name: Price outcomes for anything newly flagged
         if: ${{ always() && github.event.inputs.dry_run != 'true' }}

@@ -19,6 +19,7 @@
     "OVERSIZED_GRANT": 3,
     "PRE_EARNINGS_GRANT": 3,
     "COMP_MIX_TO_EQUITY": 2,
+    "MILESTONE_CONVICTION": 3,
     "INSIDER_BUY": 3
   },
 
@@ -39,7 +40,8 @@
     "planned_retirement_min_days": 60,
     "long_vesting_years": 3,
     "insider_buy_min_usd": 50000,
-    "insider_buy_large_usd": 250000
+    "insider_buy_large_usd": 250000,
+    "milestone_annual_financial_fires": false
   },
 
   "judge_gate": {

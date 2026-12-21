@@ -16,6 +16,11 @@
 # page's payoff ladder needs; rows extracted before it only have free text,
 # and where that text can't be parsed the ladder shows the split as unknown.
 #
+# --milestones re-extracts scored rows whose facts mention an operating
+# hurdle, for the same reason: v4.6 extraction lists the specific goals an
+# award pays on (milestone_goals), which MILESTONE_CONVICTION reads. Older
+# rows only have a free-text sentence the detector deliberately won't parse.
+#
 # Runs through pipeline.analyze_filing, the single analysis path (CLAUDE.md).
 import argparse
 import sys
@@ -52,6 +57,20 @@ def rows_stale_market_targets(since=None, until=None, limit=0):
                    [PIPELINE_VERSION], since, until, limit)
 
 
+def rows_stale_milestones(since=None, until=None, limit=0):
+    """Scored rows with an operating-hurdle sentence, read by an older prompt.
+
+    Only these can hold a milestone the old schema flattened into text, so
+    they are the whole re-extraction bill — about one stored 8-K in twenty.
+    The pattern is a bound parameter: a literal % in the SQL is a format
+    character to the Postgres driver.
+    """
+    p = db._placeholder()
+    return _select([f"structured_summary LIKE {p}",
+                    f"(pipeline_version IS NULL OR pipeline_version <> {p})"],
+                   ['%"operating_hurdles": "%', PIPELINE_VERSION], since, until, limit)
+
+
 def _select(conditions, params, since=None, until=None, limit=0):
     """8-K rows with stored text matching `conditions`, newest first."""
     conn = db.get_connection()
@@ -81,8 +100,12 @@ def _select(conditions, params, since=None, until=None, limit=0):
 
 
 def run(since=None, until=None, limit=0, dry_run=False, allow_judge=True,
-        apply_universe=True, workers=1, market_targets=False):
-    if market_targets:
+        apply_universe=True, workers=1, market_targets=False, milestones=False):
+    if milestones:
+        rows = rows_stale_milestones(since, until, 0)
+        label = f"operating-hurdle filings extracted before {PIPELINE_VERSION}"
+        apply_universe = False  # already in the feed, as for market targets
+    elif market_targets:
         rows = rows_stale_market_targets(since, until, 0)
         label = f"market-target filings extracted before {PIPELINE_VERSION}"
         # Already in the feed: they passed the universe gate when ingested.
@@ -221,13 +244,17 @@ def main():
     parser.add_argument("--market-targets", action="store_true",
                         help="re-extract market-target rows scored by an older prompt "
                              "(structured price hurdles for the payoff ladder)")
+    parser.add_argument("--milestones", action="store_true",
+                        help="re-extract rows with operating hurdles scored by an older "
+                             "prompt (structured goals for MILESTONE_CONVICTION)")
     parser.add_argument("--no-judge", action="store_true",
                         help="detectors only — no judge calls. For history: about a "
                              "third of the cost, and it grades the detectors on their own")
     args = parser.parse_args()
     stats = run(since=args.since, until=args.until, limit=args.limit, dry_run=args.dry_run,
                 allow_judge=not args.no_judge, apply_universe=not args.all,
-                workers=args.workers, market_targets=args.market_targets)
+                workers=args.workers, market_targets=args.market_targets,
+                milestones=args.milestones)
     return 2 if stats.get("stopped") else 0
 
 

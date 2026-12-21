@@ -212,6 +212,23 @@ def test_stale_market_target_selection_on_postgres(pg):
     assert "pg-mt-new" not in accessions
 
 
+def test_stale_milestone_selection_on_postgres(pg):
+    """The LIKE pattern carries % signs, which the driver would read as
+    format characters if they were inlined in the SQL."""
+    import json
+    import reanalyze
+    from config import PIPELINE_VERSION
+    facts = json.dumps({"comp_events": [{"operating_hurdles": "FDA approval of XYZ-101"}]})
+    _insert(pg, "pg-ms-old", pipeline_version="v4.5-signals", structured_summary=facts)
+    _insert(pg, "pg-ms-new", pipeline_version=PIPELINE_VERSION, structured_summary=facts)
+    _insert(pg, "pg-ms-none", pipeline_version="v4.5-signals",
+            structured_summary=json.dumps({"comp_events": [{"operating_hurdles": None}]}))
+    accessions = {r["accession_no"] for r in reanalyze.rows_stale_milestones()}
+    assert "pg-ms-old" in accessions
+    assert "pg-ms-new" not in accessions
+    assert "pg-ms-none" not in accessions
+
+
 def test_digest_records_round_trip(pg):
     filing_id = _insert(pg, "pg-digest")
     pg.record_digest("email", [filing_id])

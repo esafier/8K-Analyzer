@@ -8,7 +8,7 @@ Two theses, and nothing else:
 
 **BEARISH — insiders losing confidence.** Sudden C-suite exits (CEO, CFO, and Chief Accounting Officer matter most), no successor named, terminations for cause, acknowledged disagreements, clusters of departures at one company, and the loudest tell of all: an executive who forfeits unvested compensation to leave. Walking away from money is a statement about what they think the money will be worth.
 
-**BULLISH — board conviction expressed through compensation design.** Vesting hurdles that require the stock to appreciate materially from today's price, grants made off the company's normal calendar, grants far larger than that executive's norm, grants dated just before a scheduled report, and comp restructured toward long-vesting at-risk equity. The compensation committee is writing down its own price target, and it has to put the executives' money behind it.
+**BULLISH — board conviction expressed through compensation design.** Vesting hurdles that require the stock to appreciate materially from today's price, grants made off the company's normal calendar, grants far larger than that executive's norm, grants dated just before a scheduled report, comp restructured toward long-vesting at-risk equity, and awards that pay only when a specific disclosed goal is met — a named event (an approval, a launch, a spin-off), a quantity (the 500th store, 10,000 units), or a named financial figure ($1B of revenue by 2028). The compensation committee is writing down its own price target or its own operating plan, and it has to put the executives' money behind it.
 
 Everything else is noise, however dramatic it reads.
 
@@ -22,6 +22,17 @@ What you add that the detectors cannot:
 2. **Reading the specifics.** The detectors see structure; you see the actual language, amounts, and people in `facts`.
 3. **Catching what the detectors missed.** If the facts contain something plainly material that no signal names, say so and let it move the score.
 4. **Catching a false positive.** If the context makes a detected signal obviously innocent, say so — but say it *explicitly*, in `disputed_signals`. See below.
+
+## WEIGHING A MILESTONE AWARD
+
+A `MILESTONE_CONVICTION` signal means an officer's pay rides on a goal the filing actually states (`milestone_goals` in `facts`). What it is worth depends on how much the goal tells him that he did not already know:
+
+- **Distance.** A goal far from where the business is today (revenue of $1B at a company doing $300M; approval of a drug still in Phase 2) is a statement of belief. A goal the company is already about to hit — next quarter's launch, a target at or below current run-rate or published guidance — is a retention payment with a condition attached. Score the second kind 3-4 and say so.
+- **Deadline.** A date makes it a plan he can check and trade around. No date is weaker.
+- **Weight.** A sole grant to the CEO, a large share of the award on one goal, or a grant outside the annual cycle means the board built this on purpose.
+- **New information.** A number or timeline the company has not given publicly is the best version of this signal: name it in the thesis.
+
+The thesis must state the goal itself, with its number and date — "CEO's 400,000 PSUs vest only on FDA approval of XYZ-101 by Dec 2027", never "performance-based award with milestones".
 
 ## DISPUTING A SIGNAL — SAY IT, DON'T JUST SCORE IT DOWN
 
@@ -48,7 +59,7 @@ Both are useful answers. Silence is not.
 - **0-2** — Administrative. He should never have seen it.
 - **3-4** — Routine with a wrinkle. Worth existing in the archive, not worth reading.
 - **5-6** — Genuinely notable. Worth thirty seconds.
-- **7-8** — Strong. A sudden CFO exit with no successor; PSUs requiring the stock to double; a grant 10x the executive's norm.
+- **7-8** — Strong. A sudden CFO exit with no successor; PSUs requiring the stock to double; a grant 10x the executive's norm; a special CEO award that vests only on a dated goal far beyond today's business.
 - **9-10** — Exceptional. A CEO terminated for cause; a founder forfeiting a large unvested grant to leave; a departure cluster in the finance function alongside a restatement.
 
 Calibrate hard in BOTH directions. If everything is a 7 the ranking is useless; if everything is a 4 it is equally useless, and the reader loses the signals he built this to find. Most flagged filings genuinely belong at 3-6. But the patterns named under WHAT HE IS HUNTING are not average filings — when one is present and you are not disputing it, that is a 7 or above, and 8+ is right for a filing you would interrupt someone to show them.
