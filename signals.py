@@ -986,6 +986,8 @@ _SERVICE_GOAL_WORDS = ("continued employment", "continued service", "continuous 
 # of target" must be read as "growth of 35%".
 _PAYOUT_CLAUSE = re.compile(
     r"\b(?:yields?|pays?|paying|earns?|results? in|payout of|vests? at)\b.*$", re.IGNORECASE)
+_ZERO_PAYOUT = re.compile(r"\b(?:yields?|pays?|earns?|results? in|payout of)\s+(?:a\s+)?0\s*%",
+                          re.IGNORECASE)
 # Ranked against other companies: the bar moves with the peer group, so the
 # filing has not committed to a number.
 _PEER_RELATIVE_WORDS = ("percentile", "peer group", "relative to the peer", "relative to peers",
@@ -1022,6 +1024,10 @@ def _specific_goals(event):
         if any(w in lowered for w in _UNSET_GOAL_WORDS + _MARKET_GOAL_WORDS + _SERVICE_GOAL_WORDS):
             continue
         if any(w in lowered for w in _PEER_RELATIVE_WORDS):
+            continue
+        # The floor of a payout scale ("at or below 20% yields 0% of target")
+        # is where the award pays nothing, not something to achieve.
+        if _ZERO_PAYOUT.search(text):
             continue
         if _RELATIVE_TO_UNDISCLOSED.search(_PAYOUT_CLAUSE.sub("", text)):
             continue
@@ -1081,7 +1087,9 @@ def _mid_sentence(text):
 
 
 _SENTENCE_STARTERS = {
-    "achievement", "achieve", "completion", "complete", "consummation", "closing", "receipt",
+    "achievement", "achieve", "successfully", "obtain", "reach", "develop", "increase",
+    "commercially", "close", "consummate", "process", "meet", "issuance", "execution",
+    "company", "completion", "complete", "consummation", "closing", "receipt",
     "receive", "successful", "file", "filing", "first", "cumulative", "annual", "annualized",
     "adjusted", "revenue", "net", "same", "customer", "board", "execute", "opening", "launch",
     "securing", "secure", "pending", "last-twelve-month", "fiscal", "total", "gross", "clean",
