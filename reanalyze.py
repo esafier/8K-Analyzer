@@ -62,13 +62,17 @@ def rows_stale_milestones(since=None, until=None, limit=0):
 
     Only these can hold a milestone the old schema flattened into text, so
     they are the whole re-extraction bill — about one stored 8-K in twenty.
-    The pattern is a bound parameter: a literal % in the SQL is a format
+
+    Keyed on the facts lacking a milestone_goals field, not on
+    pipeline_version: rescore.py stamps the current version on every row it
+    re-ranks, which would hide rows no v4.6 prompt has ever read.
+
+    The patterns are bound parameters: a literal % in the SQL is a format
     character to the Postgres driver.
     """
     p = db._placeholder()
-    return _select([f"structured_summary LIKE {p}",
-                    f"(pipeline_version IS NULL OR pipeline_version <> {p})"],
-                   ['%"operating_hurdles": "%', PIPELINE_VERSION], since, until, limit)
+    return _select([f"structured_summary LIKE {p}", f"structured_summary NOT LIKE {p}"],
+                   ['%"operating_hurdles": "%', '%"milestone_goals"%'], since, until, limit)
 
 
 def _select(conditions, params, since=None, until=None, limit=0):
@@ -103,7 +107,7 @@ def run(since=None, until=None, limit=0, dry_run=False, allow_judge=True,
         apply_universe=True, workers=1, market_targets=False, milestones=False):
     if milestones:
         rows = rows_stale_milestones(since, until, 0)
-        label = f"operating-hurdle filings extracted before {PIPELINE_VERSION}"
+        label = "operating-hurdle filings extracted without milestone goals"
         apply_universe = False  # already in the feed, as for market targets
     elif market_targets:
         rows = rows_stale_market_targets(since, until, 0)

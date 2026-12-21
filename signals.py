@@ -982,6 +982,20 @@ _MARKET_GOAL_WORDS = ("stock price", "share price", "trading price", "closing pr
                       "market cap", "tsr", "shareholder return", "stockholder return")
 _SERVICE_GOAL_WORDS = ("continued employment", "continued service", "continuous employment",
                        "continuous service", "remaining employed", "remains employed")
+# A payout scale restates the award, not the goal: "growth of 35% yields 100%
+# of target" must be read as "growth of 35%".
+_PAYOUT_CLAUSE = re.compile(
+    r"\b(?:yields?|pays?|paying|earns?|results? in|payout of|vests? at)\b.*$", re.IGNORECASE)
+# Ranked against other companies: the bar moves with the peer group, so the
+# filing has not committed to a number.
+_PEER_RELATIVE_WORDS = ("percentile", "peer group", "relative to the peer", "relative to peers",
+                        "relative to its peers")
+# Award types that carry price exposure for this detector. Wider than
+# _EQUITY_WORDS: small caps pay milestones in warrants and preferred stock.
+_MILESTONE_EQUITY_WORDS = _EQUITY_WORDS + ("warrant", "share", "stock", "unit")
+# On a cash bonus only a binary scientific or regulatory outcome is a goal.
+# Everything else seen in production was a to-do list or a budget scorecard.
+_CASH_GOAL_KINDS = ("regulatory", "product")
 _EXIT_PAY_WORDS = ("severance", "separation", "termination", "accelerat", "consulting",
                    "transition")
 
@@ -1007,9 +1021,16 @@ def _specific_goals(event):
             continue
         if any(w in lowered for w in _UNSET_GOAL_WORDS + _MARKET_GOAL_WORDS + _SERVICE_GOAL_WORDS):
             continue
-        if _RELATIVE_TO_UNDISCLOSED.search(text):
+        if any(w in lowered for w in _PEER_RELATIVE_WORDS):
+            continue
+        if _RELATIVE_TO_UNDISCLOSED.search(_PAYOUT_CLAUSE.sub("", text)):
             continue
         kind = str(entry.get("kind") or "").strip().lower()
+        # The extraction's own catch-all. With no number attached, what landed
+        # there in production was duties and approvals: "placement of a
+        # permanent CEO", "Board approval of the strategic plan".
+        if kind == "other" and _num(entry.get("target_value")) is None:
+            continue
         # A bonus for closing a deal the company has already announced pays
         # for showing up, not for a view about the business.
         if _truthy(entry.get("already_announced_transaction")):
@@ -1085,6 +1106,8 @@ def _detect_milestone_conviction(facts, context):
       - an annual-cycle award whose only goals are financial figures, which is
         a budget scorecard (`milestone_annual_financial_fires` in the config);
       - severance and transition pay conditioned on finishing a task;
+      - cash bonuses, unless the goal is a regulatory or product outcome;
+      - goals ranked against a peer group, and unquantified "other" goals;
       - awards to non-officers and directors.
     """
     out = []
@@ -1096,6 +1119,13 @@ def _detect_milestone_conviction(facts, context):
         kind_text = f"{event.get('grant_type') or ''} {event.get('grant_rationale') or ''}".lower()
         if any(word in kind_text for word in _EXIT_PAY_WORDS):
             continue
+        # A cash bonus is where companies list a year's duties and budget
+        # numbers. On the first production run every noise hit was one.
+        grant_type = str(event.get("grant_type") or "").lower()
+        if not any(word in grant_type for word in _MILESTONE_EQUITY_WORDS):
+            goals = [g for g in goals if g["kind"] in _CASH_GOAL_KINDS]
+            if not goals:
+                continue
         annual = _truthy(event.get("is_annual_cycle"))
         if annual and not annual_financial_fires and all(g["kind"] == "financial" for g in goals):
             continue

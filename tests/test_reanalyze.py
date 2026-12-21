@@ -221,13 +221,17 @@ def _comp(hurdle):
     return {"comp_events": [{"executive": "Jane Doe", "operating_hurdles": hurdle}]}
 
 
-def test_milestones_mode_selects_only_stale_rows_with_hurdle_text(tmp_sqlite_db):
+def test_milestones_mode_selects_rows_no_milestone_prompt_has_read(tmp_sqlite_db):
     from config import PIPELINE_VERSION
     stale = _insert("ms-1", pipeline_version="v4.5-signals",
                     structured=_comp("FDA approval of XYZ-101"))
-    _insert("ms-2", pipeline_version=PIPELINE_VERSION, structured=_comp("FDA approval"))
-    _insert("ms-3", pipeline_version="v4.5-signals", structured=_comp(None))   # no hurdle
-    _insert("ms-4", pipeline_version="v4.5-signals", structured={"comp_events": []})
+    # rescore.py stamps the current version without re-extracting: still stale.
+    restamped = _insert("ms-2", filed_date="2026-09-02", pipeline_version=PIPELINE_VERSION,
+                        structured=_comp("FDA approval"))
+    done = _comp("FDA approval")
+    done["comp_events"][0]["milestone_goals"] = []
+    _insert("ms-3", pipeline_version=PIPELINE_VERSION, structured=done)       # already read
+    _insert("ms-4", pipeline_version="v4.5-signals", structured=_comp(None))   # no hurdle
 
-    assert [r["id"] for r in reanalyze.rows_stale_milestones()] == [stale]
-    assert reanalyze.run(milestones=True, dry_run=True)["candidates"] == 1
+    assert [r["id"] for r in reanalyze.rows_stale_milestones()] == [stale, restamped]
+    assert reanalyze.run(milestones=True, dry_run=True)["candidates"] == 2

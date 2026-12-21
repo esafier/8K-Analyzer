@@ -92,7 +92,10 @@ Both instances of this pattern produced false positives on 20%+ of filings:
   targets". That names a metric. `milestone_goals` lists a goal only when the
   filing states it (FDA approval of X, the 500th store, $1B of revenue), and
   `signals._specific_goals` drops "to be established", redacted, and
-  "90% of budget" goals that slip through.
+  "90% of budget" goals that slip through. The first production run added
+  three more: cash-bonus duty lists and budget scorecards, peer-percentile
+  ranks, and unquantified "other" goals (find a successor, get a plan
+  approved). Cash bonuses now count only regulatory or product outcomes.
 
 Name extraction fields for the event (`disagreement_disclosed`,
 `terminated_for_cause`), never for the mention — and guard in code too.
