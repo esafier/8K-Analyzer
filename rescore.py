@@ -125,7 +125,7 @@ def load_rows(only_version=None):
 
 
 def run(dry_run=False, verbose=True, judge=False, since=None, until=None,
-        limit=0, workers=1):
+        limit=0, workers=1, rejudge_ids=None):
     rows = load_rows()
     before, after, changed = {}, {}, 0
 
@@ -148,16 +148,22 @@ def run(dry_run=False, verbose=True, judge=False, since=None, until=None,
     print(f"\nRe-scored {len(rows)} filing(s); {changed} changed rank.")
     print(f"  before: {before}")
     print(f"  after:  {after}")
-    if dry_run and not judge:
+    if dry_run and not (judge or rejudge_ids):
         print("Dry run — nothing written.")
     stats = {"rows": len(rows), "changed": changed, "before": before, "after": after}
-    if judge:
+    if judge or rejudge_ids:
         stats["judge"] = judge_unjudged(rows, dry_run=dry_run, since=since, until=until,
-                                        limit=limit, workers=workers)
+                                        limit=limit, workers=workers, rejudge_ids=rejudge_ids)
     return stats
 
 
-def judge_unjudged(rows, dry_run=False, since=None, until=None, limit=0, workers=1):
+def _is_candidate(row):
+    inputs = _stored_inputs(row)
+    return inputs is not None and signal_engine.is_judge_candidate(signal_engine.detect(*inputs))
+
+
+def judge_unjudged(rows, dry_run=False, since=None, until=None, limit=0, workers=1,
+                   rejudge_ids=None):
     """Judge the candidates that were scored detector-only.
 
     Same judge and ranking as a live filing (pipeline._judge, pipeline._rank)
@@ -167,14 +173,21 @@ def judge_unjudged(rows, dry_run=False, since=None, until=None, limit=0, workers
     from llm import OutOfCredits
     from pipeline import _judge
 
-    todo = [r for r in rows
-            if (not since or str(r.get("filed_date") or "") >= since)
-            and (not until or str(r.get("filed_date") or "") <= until)
-            and needs_judge(r)]
+    if rejudge_ids:
+        # Named filings get a fresh read even though they have a judgment:
+        # after a detector change removes one of a filing's signals, the
+        # stored thesis can still describe the signal that is gone.
+        wanted = {int(i) for i in rejudge_ids}
+        todo = [r for r in rows if r["id"] in wanted and _is_candidate(r)]
+    else:
+        todo = [r for r in rows
+                if (not since or str(r.get("filed_date") or "") >= since)
+                and (not until or str(r.get("filed_date") or "") <= until)
+                and needs_judge(r)]
     todo.sort(key=lambda r: str(r.get("filed_date") or ""), reverse=True)
     if limit:
         todo = todo[:limit]
-    print(f"\n{len(todo)} unjudged candidate(s)"
+    print(f"\n{len(todo)} {'named' if rejudge_ids else 'unjudged'} candidate(s)"
           f"{f' since {since}' if since else ''}{f' through {until}' if until else ''}",
           flush=True)
     if dry_run:
@@ -235,6 +248,9 @@ if __name__ == "__main__":
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("--judge", action="store_true",
                         help="also judge candidates that were scored detector-only (spends)")
+    parser.add_argument("--rejudge-ids",
+                        help="comma-separated filing ids to judge again, replacing their "
+                             "stored judgment (one judge call each)")
     parser.add_argument("--since", help="judge only filings filed on/after (YYYY-MM-DD)")
     parser.add_argument("--until", help="judge only filings filed on/before (YYYY-MM-DD)")
     parser.add_argument("--limit", type=int, default=0, help="judge at most N (0 = all)")
@@ -245,5 +261,6 @@ if __name__ == "__main__":
     from database import initialize_database
     initialize_database()
     stats = run(dry_run=args.dry_run, verbose=not args.quiet, judge=args.judge,
-                since=args.since, until=args.until, limit=args.limit, workers=args.workers)
+                since=args.since, until=args.until, limit=args.limit, workers=args.workers,
+                rejudge_ids=[i for i in (args.rejudge_ids or "").split(",") if i.strip()])
     raise SystemExit(2 if (stats.get("judge") or {}).get("stopped") else 0)

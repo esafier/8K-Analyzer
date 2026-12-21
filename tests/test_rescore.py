@@ -211,3 +211,17 @@ def test_second_run_writes_only_rows_that_changed(tmp_sqlite_db, monkeypatch):
     stats = rescore.run(verbose=False)
     assert writes == []
     assert stats["changed"] == 0
+
+
+def test_rejudge_ids_replaces_a_stored_judgment_for_named_rows_only(tmp_sqlite_db, monkeypatch):
+    stale = dict(JUDGMENT, score=6, verdict="MONITOR", thesis="Old thesis naming a dropped signal.")
+    calls = _fake_judge(monkeypatch)
+    named = _add("rj-1", FORFEITURE, judge=stale, verdict="MONITOR", score=6)
+    other = _add("rj-2", FORFEITURE, judge=stale, verdict="MONITOR", score=6)
+    plain = _add("rj-3", APPOINTMENT_ONLY, verdict="PASS", score=0)       # not a candidate
+
+    stats = rescore.run(verbose=False, rejudge_ids=[str(named), str(plain)])
+
+    assert len(calls) == 1 and stats["judge"]["judged"] == 1
+    assert database.get_filing_by_id(named)["top_signal"] == JUDGMENT["thesis"]
+    assert json.loads(database.get_filing_by_id(other)["judge_json"])["thesis"] == stale["thesis"]
