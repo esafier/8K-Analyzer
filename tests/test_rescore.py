@@ -196,3 +196,18 @@ def test_parallel_judging(tmp_sqlite_db, monkeypatch):
     stats = rescore.run(verbose=False, judge=True, workers=3)
     assert stats["judge"]["judged"] == 6
     assert len(calls) == 6
+
+
+def test_second_run_writes_only_rows_that_changed(tmp_sqlite_db, monkeypatch):
+    """Writing every row took forty minutes on Render for eight real changes."""
+    _add("rs-a", FORFEITURE, verdict="PASS", score=0)
+    _add("rs-b", APPOINTMENT_ONLY, verdict="PASS", score=0)
+    rescore.run(verbose=False)
+
+    writes = []
+    real = rescore.update_filing_fields
+    monkeypatch.setattr(rescore, "update_filing_fields",
+                        lambda fid, **f: (writes.append(fid), real(fid, **f))[1])
+    stats = rescore.run(verbose=False)
+    assert writes == []
+    assert stats["changed"] == 0

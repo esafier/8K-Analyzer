@@ -83,6 +83,23 @@ def rescore_row(row, judgment=None):
     }
 
 
+def _unchanged(row, new):
+    """Whether a re-rank would write back exactly what is stored.
+
+    A detector tweak moves a handful of rows; writing all ~4,700 took forty
+    minutes on Render for eight real changes. JSON columns are compared
+    parsed, since the stored text may be formatted differently.
+    """
+    for key, value in new.items():
+        old = row.get(key)
+        if key in ("signals_json", "judge_json"):
+            if _loads(old, None) != _loads(value, None):
+                return False
+        elif (old or None) != (value or None):
+            return False
+    return True
+
+
 def needs_judge(row):
     """A judge candidate under today's detectors that nobody has judged."""
     if row.get("judge_json"):
@@ -98,8 +115,8 @@ def load_rows(only_version=None):
     cursor = conn.cursor()
     cursor.execute(
         "SELECT id, company, ticker, cik, filed_date, item_codes, "
-        "triage_verdict, signal_score, top_signal, "
-        "structured_summary, context_json, judge_json, pipeline_version "
+        "triage_verdict, signal_score, signal_direction, top_signal, signals_json, "
+        "signal_types, urgent, structured_summary, context_json, judge_json, pipeline_version "
         "FROM filings WHERE pipeline_version IS NOT NULL AND structured_summary IS NOT NULL"
     )
     rows = [dict(r) for r in _dict_rows(cursor.fetchall(), cursor)]
@@ -125,7 +142,7 @@ def run(dry_run=False, verbose=True, judge=False, since=None, until=None,
                 print(f"  {row['triage_verdict']:9s} {row['signal_score']} -> "
                       f"{new['triage_verdict']:9s} {new['signal_score']}  "
                       f"{(row['company'] or '')[:40]}", flush=True)
-        if not dry_run:
+        if not dry_run and not _unchanged(row, new):
             update_filing_fields(row["id"], **new)
 
     print(f"\nRe-scored {len(rows)} filing(s); {changed} changed rank.")

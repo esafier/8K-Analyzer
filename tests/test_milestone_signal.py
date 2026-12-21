@@ -310,3 +310,14 @@ def test_warrants_and_preferred_stock_count_as_equity():
             goal="Butte Measured Resource of at least 2.0 times the baseline",
             kind="operational", target_value=2)]))
         assert "MILESTONE_CONVICTION" in types_of(result), grant_type
+
+
+def test_zero_payout_floor_is_not_the_headline_goal():
+    """Radian's line led with the tier at which the award pays nothing."""
+    signal = milestone(detect(milestone_event(goals=[
+        goal(goal="Cumulative growth in LTI Book Value per Share at or below 20% yields 0% of target",
+             kind="financial", target_value=20, deadline="2029-03-31"),
+        goal(goal="Cumulative growth in LTI Book Value per Share of 35% yields 100% of target",
+             kind="financial", target_value=35, deadline="2029-03-31")])))
+    assert "of 35%" in signal.evidence
+    assert len(signal.data["goals"]) == 1
