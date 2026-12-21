@@ -227,3 +227,25 @@ def test_real_shapes_that_must_fire():
         result = detect(milestone_event(role_class="CFO", goals=[goal(
             goal=text, kind=kind, target_value=value, deadline=None)]))
         assert "MILESTONE_CONVICTION" in types_of(result), text
+
+
+# --- evidence wording, from the first production run -------------------------
+
+def test_a_sentence_long_grant_value_does_not_bury_the_goal():
+    evidence = milestone(detect(milestone_event(
+        grant_type="Stock Options",
+        grant_value="Option to purchase 300,000 shares; exercise price of $1.91 per share"))).evidence
+    assert evidence.startswith("Jane Doe (CEO): Stock Options tied to FDA approval of XYZ-101")
+
+
+def test_short_value_is_kept_beside_the_type():
+    evidence = milestone(detect(milestone_event(
+        grant_type="Performance-Based RSUs", grant_value="$1,600,000"))).evidence
+    assert "Performance-Based RSUs ($1,600,000) tied to" in evidence
+
+
+def test_goal_reads_mid_sentence_without_touching_acronyms():
+    lowered = milestone(detect(milestone_event(goals=[goal(
+        goal="Completion of a Nasdaq uplisting", kind="transaction")]))).evidence
+    assert "tied to completion of a Nasdaq uplisting" in lowered
+    assert "tied to FDA approval" in milestone(detect(milestone_event())).evidence

@@ -1028,6 +1028,45 @@ def _specific_goals(event):
     return out
 
 
+def _award_label(event):
+    """The award in a few words: "400,000 PSUs", "PSUs ($1.6M)", or just "PSUs".
+
+    grant_value is whatever the filing said, and on the first production run
+    it was often a full sentence ("Option to purchase 300,000 shares; exercise
+    price of $1.91 per share"), which buried the goal the row exists to show.
+    A long value is dropped; the filing page still has it.
+    """
+    grant_type = " ".join(str(event.get("grant_type") or "").split())
+    value = " ".join(str(event.get("grant_value") or "").split())
+    if len(value) > 40:
+        value = ""
+    if not grant_type:
+        return value or "award"
+    if not value:
+        return grant_type
+    if grant_type.lower() in value.lower():
+        return value
+    return f"{grant_type} ({value})"
+
+
+def _mid_sentence(text):
+    """Lower a leading capital so a goal reads inside a sentence, leaving
+    acronyms and names ("FDA approval", "Nasdaq listing") alone."""
+    first = text.split(" ", 1)[0]
+    if len(first) > 1 and first[0].isupper() and first[1:].islower() \
+            and first.lower() in _SENTENCE_STARTERS:
+        return text[0].lower() + text[1:]
+    return text
+
+
+_SENTENCE_STARTERS = {
+    "achievement", "achieve", "completion", "complete", "consummation", "closing", "receipt",
+    "receive", "successful", "file", "filing", "first", "cumulative", "annual", "annualized",
+    "adjusted", "revenue", "net", "same", "customer", "board", "execute", "opening", "launch",
+    "securing", "secure", "pending", "last-twelve-month", "fiscal", "total", "gross", "clean",
+}
+
+
 def _detect_milestone_conviction(facts, context):
     """Pay that vests when a specific, disclosed thing happens.
 
@@ -1073,10 +1112,7 @@ def _detect_milestone_conviction(facts, context):
             boosts.append("sole recipient is the CEO")
         severity = SEVERITIES["MILESTONE_CONVICTION"] + (1 if len(boosts) >= 2 else 0)
 
-        award = str(event.get("grant_value") or event.get("grant_type") or "award").strip()
-        grant_type = str(event.get("grant_type") or "").strip()
-        if grant_type and grant_type.lower() not in award.lower():
-            award = f"{award} {grant_type}"
+        award = _award_label(event)
         share = f"{lead['vest_pct']:.0f}% of the award" if lead["vest_pct"] else ""
         by = f" by {lead['deadline']}" if lead["deadline"] else ""
         more = len(goals) - 1
@@ -1085,7 +1121,7 @@ def _detect_milestone_conviction(facts, context):
             type="MILESTONE_CONVICTION",
             direction="BULLISH",
             severity=_clamp(severity),
-            evidence=(f"{_name(event, 'executive')}: {award} tied to {lead['goal']}{by}"
+            evidence=(f"{_name(event, 'executive')}: {award} tied to {_mid_sentence(lead['goal'])}{by}"
                       + (f" ({'; '.join(tail)})" if tail else "")),
             data={"executive": _name(event, "executive"), "role": _role(event),
                   "goals": goals, "boosts": boosts},
