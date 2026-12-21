@@ -219,8 +219,10 @@ def test_stale_milestone_selection_on_postgres(pg):
     import reanalyze
     from config import PIPELINE_VERSION
     facts = json.dumps({"comp_events": [{"operating_hurdles": "FDA approval of XYZ-101"}]})
-    _insert(pg, "pg-ms-old", pipeline_version="v4.5-signals", structured_summary=facts)
-    _insert(pg, "pg-ms-new", pipeline_version=PIPELINE_VERSION, structured_summary=facts)
+    read = json.dumps({"comp_events": [{"operating_hurdles": "FDA approval of XYZ-101",
+                                        "milestone_goals": []}]})
+    _insert(pg, "pg-ms-old", pipeline_version=PIPELINE_VERSION, structured_summary=facts)
+    _insert(pg, "pg-ms-new", pipeline_version=PIPELINE_VERSION, structured_summary=read)
     _insert(pg, "pg-ms-none", pipeline_version="v4.5-signals",
             structured_summary=json.dumps({"comp_events": [{"operating_hurdles": None}]}))
     accessions = {r["accession_no"] for r in reanalyze.rows_stale_milestones()}

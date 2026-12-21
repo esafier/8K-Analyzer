@@ -982,6 +982,20 @@ _MARKET_GOAL_WORDS = ("stock price", "share price", "trading price", "closing pr
                       "market cap", "tsr", "shareholder return", "stockholder return")
 _SERVICE_GOAL_WORDS = ("continued employment", "continued service", "continuous employment",
                        "continuous service", "remaining employed", "remains employed")
+# A payout scale restates the award, not the goal: "growth of 35% yields 100%
+# of target" must be read as "growth of 35%".
+_PAYOUT_CLAUSE = re.compile(
+    r"\b(?:yields?|pays?|paying|earns?|results? in|payout of|vests? at)\b.*$", re.IGNORECASE)
+# Ranked against other companies: the bar moves with the peer group, so the
+# filing has not committed to a number.
+_PEER_RELATIVE_WORDS = ("percentile", "peer group", "relative to the peer", "relative to peers",
+                        "relative to its peers")
+# Award types that carry price exposure for this detector. Wider than
+# _EQUITY_WORDS: small caps pay milestones in warrants and preferred stock.
+_MILESTONE_EQUITY_WORDS = _EQUITY_WORDS + ("warrant", "share", "stock", "unit")
+# On a cash bonus only a binary scientific or regulatory outcome is a goal.
+# Everything else seen in production was a to-do list or a budget scorecard.
+_CASH_GOAL_KINDS = ("regulatory", "product")
 _EXIT_PAY_WORDS = ("severance", "separation", "termination", "accelerat", "consulting",
                    "transition")
 
@@ -1007,9 +1021,16 @@ def _specific_goals(event):
             continue
         if any(w in lowered for w in _UNSET_GOAL_WORDS + _MARKET_GOAL_WORDS + _SERVICE_GOAL_WORDS):
             continue
-        if _RELATIVE_TO_UNDISCLOSED.search(text):
+        if any(w in lowered for w in _PEER_RELATIVE_WORDS):
+            continue
+        if _RELATIVE_TO_UNDISCLOSED.search(_PAYOUT_CLAUSE.sub("", text)):
             continue
         kind = str(entry.get("kind") or "").strip().lower()
+        # The extraction's own catch-all. With no number attached, what landed
+        # there in production was duties and approvals: "placement of a
+        # permanent CEO", "Board approval of the strategic plan".
+        if kind == "other" and _num(entry.get("target_value")) is None:
+            continue
         # A bonus for closing a deal the company has already announced pays
         # for showing up, not for a view about the business.
         if _truthy(entry.get("already_announced_transaction")):
@@ -1026,6 +1047,45 @@ def _specific_goals(event):
             "vest_pct": _num(entry.get("vest_pct")),
         })
     return out
+
+
+def _award_label(event):
+    """The award in a few words: "400,000 PSUs", "PSUs ($1.6M)", or just "PSUs".
+
+    grant_value is whatever the filing said, and on the first production run
+    it was often a full sentence ("Option to purchase 300,000 shares; exercise
+    price of $1.91 per share"), which buried the goal the row exists to show.
+    A long value is dropped; the filing page still has it.
+    """
+    grant_type = " ".join(str(event.get("grant_type") or "").split())
+    value = " ".join(str(event.get("grant_value") or "").split())
+    if len(value) > 40:
+        value = ""
+    if not grant_type:
+        return value or "award"
+    if not value:
+        return grant_type
+    if grant_type.lower() in value.lower():
+        return value
+    return f"{grant_type} ({value})"
+
+
+def _mid_sentence(text):
+    """Lower a leading capital so a goal reads inside a sentence, leaving
+    acronyms and names ("FDA approval", "Nasdaq listing") alone."""
+    first = text.split(" ", 1)[0]
+    if len(first) > 1 and first[0].isupper() and first[1:].islower() \
+            and first.lower() in _SENTENCE_STARTERS:
+        return text[0].lower() + text[1:]
+    return text
+
+
+_SENTENCE_STARTERS = {
+    "achievement", "achieve", "completion", "complete", "consummation", "closing", "receipt",
+    "receive", "successful", "file", "filing", "first", "cumulative", "annual", "annualized",
+    "adjusted", "revenue", "net", "same", "customer", "board", "execute", "opening", "launch",
+    "securing", "secure", "pending", "last-twelve-month", "fiscal", "total", "gross", "clean",
+}
 
 
 def _detect_milestone_conviction(facts, context):
@@ -1046,6 +1106,8 @@ def _detect_milestone_conviction(facts, context):
       - an annual-cycle award whose only goals are financial figures, which is
         a budget scorecard (`milestone_annual_financial_fires` in the config);
       - severance and transition pay conditioned on finishing a task;
+      - cash bonuses, unless the goal is a regulatory or product outcome;
+      - goals ranked against a peer group, and unquantified "other" goals;
       - awards to non-officers and directors.
     """
     out = []
@@ -1057,6 +1119,13 @@ def _detect_milestone_conviction(facts, context):
         kind_text = f"{event.get('grant_type') or ''} {event.get('grant_rationale') or ''}".lower()
         if any(word in kind_text for word in _EXIT_PAY_WORDS):
             continue
+        # A cash bonus is where companies list a year's duties and budget
+        # numbers. On the first production run every noise hit was one.
+        grant_type = str(event.get("grant_type") or "").lower()
+        if not any(word in grant_type for word in _MILESTONE_EQUITY_WORDS):
+            goals = [g for g in goals if g["kind"] in _CASH_GOAL_KINDS]
+            if not goals:
+                continue
         annual = _truthy(event.get("is_annual_cycle"))
         if annual and not annual_financial_fires and all(g["kind"] == "financial" for g in goals):
             continue
@@ -1073,10 +1142,7 @@ def _detect_milestone_conviction(facts, context):
             boosts.append("sole recipient is the CEO")
         severity = SEVERITIES["MILESTONE_CONVICTION"] + (1 if len(boosts) >= 2 else 0)
 
-        award = str(event.get("grant_value") or event.get("grant_type") or "award").strip()
-        grant_type = str(event.get("grant_type") or "").strip()
-        if grant_type and grant_type.lower() not in award.lower():
-            award = f"{award} {grant_type}"
+        award = _award_label(event)
         share = f"{lead['vest_pct']:.0f}% of the award" if lead["vest_pct"] else ""
         by = f" by {lead['deadline']}" if lead["deadline"] else ""
         more = len(goals) - 1
@@ -1085,7 +1151,7 @@ def _detect_milestone_conviction(facts, context):
             type="MILESTONE_CONVICTION",
             direction="BULLISH",
             severity=_clamp(severity),
-            evidence=(f"{_name(event, 'executive')}: {award} tied to {lead['goal']}{by}"
+            evidence=(f"{_name(event, 'executive')}: {award} tied to {_mid_sentence(lead['goal'])}{by}"
                       + (f" ({'; '.join(tail)})" if tail else "")),
             data={"executive": _name(event, "executive"), "role": _role(event),
                   "goals": goals, "boosts": boosts},

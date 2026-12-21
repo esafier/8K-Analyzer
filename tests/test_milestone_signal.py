@@ -227,3 +227,86 @@ def test_real_shapes_that_must_fire():
         result = detect(milestone_event(role_class="CFO", goals=[goal(
             goal=text, kind=kind, target_value=value, deadline=None)]))
         assert "MILESTONE_CONVICTION" in types_of(result), text
+
+
+# --- evidence wording, from the first production run -------------------------
+
+def test_a_sentence_long_grant_value_does_not_bury_the_goal():
+    evidence = milestone(detect(milestone_event(
+        grant_type="Stock Options",
+        grant_value="Option to purchase 300,000 shares; exercise price of $1.91 per share"))).evidence
+    assert evidence.startswith("Jane Doe (CEO): Stock Options tied to FDA approval of XYZ-101")
+
+
+def test_short_value_is_kept_beside_the_type():
+    evidence = milestone(detect(milestone_event(
+        grant_type="Performance-Based RSUs", grant_value="$1,600,000"))).evidence
+    assert "Performance-Based RSUs ($1,600,000) tied to" in evidence
+
+
+def test_goal_reads_mid_sentence_without_touching_acronyms():
+    lowered = milestone(detect(milestone_event(goals=[goal(
+        goal="Completion of a Nasdaq uplisting", kind="transaction")]))).evidence
+    assert "tied to completion of a Nasdaq uplisting" in lowered
+    assert "tied to FDA approval" in milestone(detect(milestone_event())).evidence
+
+
+# --- tightened after reading all 34 hits of the first production run ---------
+
+def test_cash_bonus_scorecard_with_named_numbers_is_silent():
+    """SIM Acquisition, Hour Loop, Castellum: a one-year cash bonus the filing
+    never calls annual, on budget figures."""
+    result = detect(milestone_event(
+        grant_type="Cash Bonus", is_annual_cycle=None, grant_rationale="employment agreement",
+        goals=[goal(goal="Adjusted EBITDA of $20 million for calendar year 2027",
+                    kind="financial", target_value=20_000_000)]))
+    assert "MILESTONE_CONVICTION" not in types_of(result)
+
+
+def test_cash_bonus_duty_lists_are_silent():
+    """Lesaka, Phunware, AIB Data Centers."""
+    result = detect(milestone_event(grant_type="Cash Bonus", goals=[
+        goal(goal="Execute various finance function improvement plans", kind="operational"),
+        goal(goal="Successful hiring of key executives", kind="operational"),
+        goal(goal="Completion of a successful Strategic Transaction", kind="transaction")]))
+    assert "MILESTONE_CONVICTION" not in types_of(result)
+
+
+def test_cash_bonus_on_a_trial_or_approval_still_fires():
+    """Immunic: $200,000 on the Phase 3 trial meeting its endpoints."""
+    result = detect(milestone_event(grant_type="Cash Bonus", goals=[goal(
+        goal="Phase 3 trial meets primary efficacy and safety goals", kind="product")]))
+    assert "MILESTONE_CONVICTION" in types_of(result)
+
+
+def test_unquantified_other_goals_are_silent():
+    """Fluence, LSI: a duty or an approval, not an outcome."""
+    for text in ("Placement of a permanent President and Chief Executive Officer",
+                 "Board approval of the proposed five-year strategic plan"):
+        result = detect(milestone_event(goals=[goal(goal=text, kind="other")]))
+        assert "MILESTONE_CONVICTION" not in types_of(result), text
+
+
+def test_peer_relative_goal_is_silent():
+    """Steven Madden: the bar moves with the peer group."""
+    result = detect(milestone_event(grant_type="Performance Shares", goals=[goal(
+        goal="average annual return on capital at the 50th percentile relative to the peer group",
+        kind="financial", target_value=50)]))
+    assert "MILESTONE_CONVICTION" not in types_of(result)
+
+
+def test_payout_scale_wording_does_not_hide_a_real_number():
+    """Radian: missed on the first run because '100% of target' read as a
+    percentage of an undisclosed target."""
+    result = detect(milestone_event(goals=[goal(
+        goal="Cumulative growth in LTI Book Value per Share of 35% yields 100% of target",
+        kind="financial", target_value=35, deadline="2029-03-31")]))
+    assert "MILESTONE_CONVICTION" in types_of(result)
+
+
+def test_warrants_and_preferred_stock_count_as_equity():
+    for grant_type in ("Performance Warrants", "Performance-Based Series A Preferred Stock"):
+        result = detect(milestone_event(grant_type=grant_type, goals=[goal(
+            goal="Butte Measured Resource of at least 2.0 times the baseline",
+            kind="operational", target_value=2)]))
+        assert "MILESTONE_CONVICTION" in types_of(result), grant_type
