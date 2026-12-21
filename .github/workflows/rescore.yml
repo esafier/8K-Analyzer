@@ -15,6 +15,9 @@ on:
         description: "Also judge unjudged candidates (spends one judge call each)"
         type: boolean
         default: false
+      rejudge_ids:
+        description: "Filing ids to judge again, comma-separated (replaces their stored judgment)"
+        required: false
       since:
         description: "Judge only filings filed on/after (YYYY-MM-DD, blank = all)"
         required: false
@@ -61,6 +64,7 @@ jobs:
         run: |
           python rescore.py --quiet \
             ${{ github.event.inputs.judge == 'true' && '--judge' || '' }} \
+            ${{ github.event.inputs.rejudge_ids && format('--rejudge-ids {0}', github.event.inputs.rejudge_ids) || '' }} \
             ${{ github.event.inputs.since && format('--since {0}', github.event.inputs.since) || '' }} \
             ${{ github.event.inputs.until && format('--until {0}', github.event.inputs.until) || '' }} \
             --limit "${{ github.event.inputs.limit || '0' }}" \
