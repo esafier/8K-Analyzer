@@ -275,7 +275,7 @@ def test_ids_mode_fails_loudly_on_an_unknown_id(tmp_sqlite_db):
 
 
 def test_reread_found_irrelevant_clears_what_the_old_read_left(tmp_sqlite_db, monkeypatch):
-    named = _insert("i-4", pipeline_version="v4.7-signals")
+    named = _insert("i-4", pipeline_version="v4.7-signals", structured={"comp_events": []})
     database.update_filing_fields(named, top_signal="old thesis", urgent=1,
                                   signal_types="VALUE_EXTRACTION", judge_json="{}")
     monkeypatch.setattr("reanalyze.analyze_filing",
@@ -286,3 +286,4 @@ def test_reread_found_irrelevant_clears_what_the_old_read_left(tmp_sqlite_db, mo
     assert row["triage_verdict"] == "PASS"
     assert (row["top_signal"], row["signal_types"], row["judge_json"], row["urgent"]) == \
            (None, None, None, 0)
+    assert row["structured_summary"] is None and row["signal_direction"] == "NEUTRAL"

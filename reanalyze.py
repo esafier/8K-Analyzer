@@ -226,7 +226,9 @@ def run(since=None, until=None, limit=0, dry_run=False, allow_judge=True,
                 row["id"], pipeline_version=PIPELINE_VERSION, triage_verdict="PASS",
                 signal_score=0, relevant_reason=result.fields.get("relevant_reason"),
                 top_signal=None, signals_json=None, signal_types=None, urgent=0,
-                judge_json=None,
+                judge_json=None, signal_direction="NEUTRAL",
+                # Facts too: rescore.py would re-detect the old signals from them.
+                structured_summary=None,
             )
             with lock:
                 counts["irrelevant"] += 1
