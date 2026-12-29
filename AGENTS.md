@@ -76,7 +76,11 @@ Ask before:
   nothing.
 - `daily.py --dry-run` is **not** free. It only holds back the digest email.
   It still fetches filings, pays for model calls and writes to the database.
+- `form4.py --dry-run` still pays for the judge unless `--no-judge` is added.
+  Dry run only skips saving the rows.
 - `backfill.py` and `bakeoff.py` have no dry run.
+- A dry run that reports zero filings or $0 on the local copy means it found
+  nothing to look at, not that the real run is free.
 
 ### The local database is not the live one
 
@@ -84,7 +88,12 @@ Ask before:
 `evaluate.py`, `rescore.py` and `reanalyze.py` read that copy, so their
 answers say little about the live site. For the live data, run
 `.github/workflows/rescore.yml` or `.github/workflows/reanalyze.yml` with
-`dry_run` ticked.
+`dry_run` ticked. In the rescore workflow that box starts ticked; in the
+reanalyze workflow it starts unticked, so tick it. The checks in the Playbooks table mean the
+live workflow unless a row says otherwise.
+
+Re-running `.github/workflows/daily.yml` sends the digest unless its
+`dry_run` box is ticked. Say so before you run it.
 
 ### Never add a second analysis path
 
@@ -188,13 +197,13 @@ identical from the log's last line — compare the file's **mtime** to now.
 
 | Request | Required input | Process | Output destination | Check |
 | --- | --- | --- | --- | --- |
-| A signal fires too often, or missed a filing | `signals.py`, `config/signal_weights.json` | Change the detector or its weights; bump `PIPELINE_VERSION` when weights change | Same files | `python rescore.py --dry-run`, then read what fired on real filings |
-| Add a new kind of signal | `signals.py`, `prompts/prompt_v4.txt`, `prompts/prompt_judge.txt` | Name the field for the event, not the mention; anchor it to an event in this filing; bump `PIPELINE_VERSION` | `signals.py`, `config/signal_weights.json`, `prompts/` | `python rescore.py --dry-run`, then read what fired on real filings |
+| A signal fires too often, or missed a filing | `signals.py`, `config/signal_weights.json` | Change the detector or its weights; bump `PIPELINE_VERSION` when weights change | Same files | `.github/workflows/rescore.yml` with `dry_run` ticked, then read what fired on real filings |
+| Add a new kind of signal | `signals.py`, `prompts/prompt_v4.txt`, `prompts/prompt_judge.txt` | Name the field for the event, not the mention; anchor it to an event in this filing; bump `PIPELINE_VERSION` | `signals.py`, `config/signal_weights.json`, `prompts/` | `.github/workflows/rescore.yml` with `dry_run` ticked, then read what fired on real filings. Stored rows lack a brand-new extraction field, so "no change" can mean the rows need re-extracting, not that the detector is wrong |
 | Change what is pulled out of a filing | `prompts/prompt_v4.txt`, `llm.py`, `pipeline.py` | Edit the prompt; bump `PIPELINE_VERSION` | `prompts/` | `python -m pytest tests/ -q`, then read the extracted facts on a few real filings (re-extracting costs money) |
-| Change how filings are weighed or explained | `prompts/prompt_judge.txt`, `judge.py` | Edit the judge prompt; bump `PIPELINE_VERSION` | `prompts/` | Re-judge a few named filings with `python rescore.py --rejudge-ids` (paid, one judge call each) and read the new verdicts. `python evaluate.py` only moves once rows have been judged again |
+| Change how filings are weighed or explained | `prompts/prompt_judge.txt`, `judge.py` | Edit the judge prompt; bump `PIPELINE_VERSION` | `prompts/` | Push the change, then run `.github/workflows/rescore.yml` with a few filing ids in `rejudge_ids` and `dry_run` unticked, and read the new verdicts. Paid: one judge call per filing, and it also re-ranks every stored row. `python evaluate.py` only moves once rows have been judged again |
 | Form 4 grant work | `form4.py` | Goes through `pipeline.analyze_facts` | `form4.py` | `python form4.py --date YYYY-MM-DD --dry-run --no-judge` |
 | The daily job failed, or no digest arrived | `.github/workflows/daily.yml`, `daily.py`, `digest.py` | Read the failed run's log first | n/a | Re-run `.github/workflows/daily.yml` and confirm it finishes green |
-| Fill a gap or score old rows | `backfill.py`, `reanalyze.py` | Run `.github/workflows/backfill.yml` on Actions | Live database | `.github/workflows/reanalyze.yml` with `dry_run` ticked reports no unscored rows |
+| Fill a gap or score old rows | `backfill.py`, `reanalyze.py` | A missing date range: `.github/workflows/backfill.yml` (it also brings in new filings). Rows stored but never scored: `.github/workflows/reanalyze.yml` | Live database | `.github/workflows/reanalyze.yml` with `dry_run` ticked reports no unscored rows |
 | Change a web page | `app.py`, `templates/`, `static/style.css` | No documented process yet | Same files | `python -m pytest tests/ -q` |
 
 ### Verifying a change
