@@ -29,9 +29,12 @@ Two families are built so far (every signal type is listed in
   quantity, a named financial figure) rather than to a metric.
 
 These two are examples, not the boundary. A new signal type is welcome when it
-passes the lens above and the precision bar below. Note that
-`prompts/prompt_judge.txt` still tells the judge "two theses, and nothing
-else"; widening the hunt means changing that prompt too.
+passes the lens above and the precision bar below. The judge
+(`prompts/prompt_judge.txt`) weighs anything in a filing's facts through this
+lens, but it only reads filings whose detected signals pass the judge gate
+(`judge_gate` in `config/signal_weights.json`). A pattern with no detector is
+weighed only when it rides along on such a filing; to be found on its own it
+still needs a detector.
 
 The governing constraint: **precision over recall.** A signal that fires on a
 quarter of all filings is worse than no signal, because it trains the user to
