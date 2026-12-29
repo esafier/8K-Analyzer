@@ -56,6 +56,18 @@ def test_cluster_only_filing_drops_to_pass(tmp_sqlite_db):
     assert row["judge_json"] is None  # the judgment answered signals that no longer exist
 
 
+def test_dropped_judgment_takes_its_headline_with_it(tmp_sqlite_db):
+    """A headline written about a signal that is gone must not stay on the page."""
+    thesis = "Adds a director amid five departures."
+    filing_id = _add("a-1", APPOINTMENT_ONLY, context={"departures_24mo": 5},
+                     judge={"score": 5, "verdict": "MONITOR", "direction": "BEARISH",
+                            "thesis": thesis})
+    database.update_filing_fields(filing_id, top_signal=thesis)
+    rescore.run(verbose=False)
+
+    assert database.get_filing_by_id(filing_id)["top_signal"] is None
+
+
 def test_real_signal_keeps_its_judgment(tmp_sqlite_db):
     judge = {"score": 8, "verdict": "DEEP_LOOK", "direction": "BEARISH",
              "thesis": "CFO walks from $4.2M unvested.", "disputed_signals": []}

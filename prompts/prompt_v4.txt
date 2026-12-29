@@ -212,7 +212,13 @@ When goals exist, has_performance_condition is true. When in doubt whether the f
 
 **is_repricing** — true when existing awards have their exercise price lowered, or are exchanged/cancelled-and-regranted.
 
-**has_single_trigger_cic** — true when a change of control alone accelerates vesting (no termination required). Double-trigger is false.
+**has_single_trigger_cic** — TRUE ONLY when a change of control BY ITSELF accelerates vesting or triggers a payment for someone who is still employed. No termination is needed.
+
+Set it false whenever the benefit also needs the person's employment to end. That is a double trigger, and it is one in either order:
+- a termination within a period after a change of control ("if terminated without cause within 12 months following a Change in Control, all awards vest");
+- a change of control within a period after a termination ("full vesting if a change in control occurs within three months following her termination"). This is a severance-plan tail for someone who is already leaving. The sale alone pays nothing to anyone who stays.
+
+The words "change in control" appearing in an award or a severance plan are not the event. Ask whether a person who keeps their job through the sale gets the acceleration. If not, it is false.
 
 **is_retention_award** — true when the filing calls it retention, transformation, special, or similar.
 

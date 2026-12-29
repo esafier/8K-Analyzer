@@ -350,6 +350,35 @@ def test_single_trigger_cic_fires():
     assert "VALUE_EXTRACTION" in types_of(result)
 
 
+def test_sale_after_exit_is_not_single_trigger():
+    """Lyft, 2026-12-22: a severance-plan tail needs the exit AND a sale."""
+    result = signals.detect(facts(comp_events=[comp_event(
+        has_single_trigger_cic=True, grant_type="Accelerated Vesting",
+        grant_value="Full vesting of RSUs and PSUs if a change in control occurs "
+                    "within three months following termination",
+        vesting_schedule="Full vesting applies only if a change in control occurs "
+                         "within three months following termination.")]))
+    assert "VALUE_EXTRACTION" not in types_of(result)
+
+
+def test_sale_alone_or_after_exit_is_still_single_trigger():
+    """Fastly, 2026-11-04: the sale alone pays during the transition period."""
+    result = signals.detect(facts(comp_events=[comp_event(
+        has_single_trigger_cic=True,
+        vesting_schedule="Effective immediately prior to and contingent upon a Change in "
+                         "Control during the Transition Period, or within three months "
+                         "after a qualifying termination before the Retirement Date.")]))
+    assert "VALUE_EXTRACTION" in types_of(result)
+
+
+def test_plain_single_trigger_wording_still_fires():
+    result = signals.detect(facts(comp_events=[comp_event(
+        has_single_trigger_cic=True,
+        vesting_schedule="Vests over three years; all equity awards accelerate in full "
+                         "upon a change in control.")]))
+    assert "VALUE_EXTRACTION" in types_of(result)
+
+
 def test_large_retention_award_without_performance_fires():
     result = signals.detect(facts(comp_events=[comp_event(
         is_retention_award=True, has_performance_condition=False,

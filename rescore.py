@@ -66,7 +66,13 @@ def rescore_row(row, judgment=None):
         judgment = _loads(row.get("judge_json"), None)
 
     detection = signal_engine.detect(facts, context)
+    kept_line = row.get("top_signal")
     if judgment and not signal_engine.is_judge_candidate(detection):
+        # The stored headline is that judgment's thesis. Left in place it goes
+        # on describing a signal the filing no longer carries (Lyft's
+        # "single-trigger payout", after the flag behind it was found wrong).
+        if kept_line and kept_line == judgment.get("thesis"):
+            kept_line = None
         judgment = None
 
     verdict, score, direction, top_signal = _rank(detection, judgment)
@@ -74,7 +80,7 @@ def rescore_row(row, judgment=None):
         "triage_verdict": verdict,
         "signal_score": score,
         "signal_direction": direction,
-        "top_signal": top_signal or row.get("top_signal"),
+        "top_signal": top_signal or kept_line,
         "signals_json": detection.to_json(),
         "signal_types": ",".join(detection.types) if detection.types else None,
         "urgent": 1 if _is_urgent(detection) else 0,

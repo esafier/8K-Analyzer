@@ -536,6 +536,27 @@ def _detect_restatement_context(facts, context):
     )]
 
 
+# "…full vesting if a change in control occurs within three months following
+# termination": the award needs the person's exit AND a sale, so it is a double
+# trigger, only in the unusual order. Extraction flagged Lyft's 2026-12-22
+# severance-plan tail as single-trigger on exactly this wording, and the flag
+# alone put a "value extraction" badge on an orderly, planned exit.
+#
+# Deliberately narrow: no "or" between the two halves, because "upon a change
+# in control during the transition period, or within three months after a
+# termination" (Fastly, 2026-11-04) really does pay on the sale alone.
+_CIC_AFTER_EXIT = re.compile(
+    r"change (?:in|of) control\b(?:(?!\bor\b)[^.;]){0,60}?\b(?:following|after)\b"
+    r"(?:(?!\bor\b)[^.;]){0,40}?\b(?:terminat\w+|separation|departure)\b",
+    re.IGNORECASE)
+
+
+def _cic_needs_exit(event):
+    """Whether the event's own words say the sale must follow the person's exit."""
+    text = " ".join(str(event.get(key) or "") for key in ("grant_value", "vesting_schedule"))
+    return bool(_CIC_AFTER_EXIT.search(text))
+
+
 def _detect_value_extraction(facts, context):
     """Comp mechanics that move value to insiders without requiring performance.
 
@@ -550,7 +571,7 @@ def _detect_value_extraction(facts, context):
         reasons = []
         if _truthy(event.get("is_repricing")):
             reasons.append("underwater awards repriced or exchanged")
-        if _truthy(event.get("has_single_trigger_cic")):
+        if _truthy(event.get("has_single_trigger_cic")) and not _cic_needs_exit(event):
             reasons.append("single-trigger change-of-control acceleration")
         if _truthy(event.get("has_tax_gross_up")):
             reasons.append("tax gross-up")
