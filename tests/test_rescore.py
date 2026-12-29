@@ -68,6 +68,25 @@ def test_dropped_judgment_takes_its_headline_with_it(tmp_sqlite_db):
     assert database.get_filing_by_id(filing_id)["top_signal"] is None
 
 
+def test_unjudged_row_loses_the_detector_line_of_a_gone_signal(tmp_sqlite_db):
+    """History scored without the judge carries the detector's own line."""
+    filing_id = _add("a-1", APPOINTMENT_ONLY)
+    line = "Jane Doe: single-trigger change-of-control acceleration"
+    database.update_filing_fields(
+        filing_id, top_signal=line + " (also: Off Cycle Grant)",
+        signals_json=json.dumps([{"type": "VALUE_EXTRACTION", "evidence": line}]))
+    rescore.run(verbose=False)
+
+    assert database.get_filing_by_id(filing_id)["top_signal"] is None
+
+
+def test_a_headline_that_was_never_about_signals_is_kept(tmp_sqlite_db):
+    filing_id = _add("a-1", APPOINTMENT_ONLY)   # stored top_signal: "old line"
+    rescore.run(verbose=False)
+
+    assert database.get_filing_by_id(filing_id)["top_signal"] == "old line"
+
+
 def test_real_signal_keeps_its_judgment(tmp_sqlite_db):
     judge = {"score": 8, "verdict": "DEEP_LOOK", "direction": "BEARISH",
              "thesis": "CFO walks from $4.2M unvested.", "disputed_signals": []}

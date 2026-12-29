@@ -235,3 +235,35 @@ def test_milestones_mode_selects_rows_no_milestone_prompt_has_read(tmp_sqlite_db
 
     assert [r["id"] for r in reanalyze.rows_stale_milestones()] == [stale, restamped]
     assert reanalyze.run(milestones=True, dry_run=True)["candidates"] == 2
+
+
+# --- --ids: re-read named rows whose stored facts are wrong -----------------
+
+def test_ids_mode_rereads_only_the_named_rows_whatever_scored_them(tmp_sqlite_db, monkeypatch):
+    """Lyft, 2026-12-22: already scored by the current version, off the
+    date window, and the universe gate must not skip it."""
+    from config import PIPELINE_VERSION
+    monkeypatch.setattr("database.get_cached_market_caps",
+                        lambda tickers, max_age_hours=None: {})   # gate would skip everything
+    named = _insert("i-1", pipeline_version=PIPELINE_VERSION)
+    other = _insert("i-2", pipeline_version=PIPELINE_VERSION)
+    seen = []
+
+    def analyze(row, **kwargs):
+        seen.append(row["id"])
+        return _result(verdict="PASS", score=0)
+
+    monkeypatch.setattr("reanalyze.analyze_filing", analyze)
+    stats = reanalyze.run(ids=[str(named)], since="2030-01-01")
+
+    assert seen == [named]
+    assert stats["scored"] == 1
+    assert database.get_filing_by_id(named)["triage_verdict"] == "PASS"
+    assert database.get_filing_by_id(other)["triage_verdict"] is None
+
+
+def test_ids_mode_dry_run_spends_nothing(tmp_sqlite_db, monkeypatch):
+    named = _insert("i-3", pipeline_version="v4.7-signals")
+    monkeypatch.setattr("reanalyze.analyze_filing",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("paid")))
+    assert reanalyze.run(ids=[named], dry_run=True)["candidates"] == 1

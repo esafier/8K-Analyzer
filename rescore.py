@@ -55,6 +55,25 @@ def _stored_inputs(row):
     return facts, _loads(row.get("context_json"), {}) or {}
 
 
+def _about_gone_signals(row, judgment):
+    """Whether the stored headline was written about signals the row has lost.
+
+    Only asked when today's detectors find nothing. A headline is either the
+    judge's thesis or the detector line that leads with a signal's evidence;
+    left in place it goes on describing a signal the filing no longer carries
+    (Lyft's "single-trigger payout", after the flag behind it was found
+    wrong). Any other stored line predates the signals and is kept.
+    """
+    line = row.get("top_signal")
+    if not line:
+        return False
+    if judgment and line == judgment.get("thesis"):
+        return True
+    old_signals = _loads(row.get("signals_json"), None) or []
+    return any(isinstance(s, dict) and s.get("evidence") and line.startswith(s["evidence"])
+               for s in old_signals)
+
+
 def rescore_row(row, judgment=None):
     """Return the ranking fields a row should have now, or None if it can't
     be re-scored (no stored facts). `judgment` replaces the stored one."""
@@ -66,21 +85,18 @@ def rescore_row(row, judgment=None):
         judgment = _loads(row.get("judge_json"), None)
 
     detection = signal_engine.detect(facts, context)
-    kept_line = row.get("top_signal")
+    stored_judgment = judgment
     if judgment and not signal_engine.is_judge_candidate(detection):
-        # The stored headline is that judgment's thesis. Left in place it goes
-        # on describing a signal the filing no longer carries (Lyft's
-        # "single-trigger payout", after the flag behind it was found wrong).
-        if kept_line and kept_line == judgment.get("thesis"):
-            kept_line = None
         judgment = None
 
     verdict, score, direction, top_signal = _rank(detection, judgment)
+    if not top_signal and not _about_gone_signals(row, stored_judgment):
+        top_signal = row.get("top_signal")
     return {
         "triage_verdict": verdict,
         "signal_score": score,
         "signal_direction": direction,
-        "top_signal": top_signal or kept_line,
+        "top_signal": top_signal,
         "signals_json": detection.to_json(),
         "signal_types": ",".join(detection.types) if detection.types else None,
         "urgent": 1 if _is_urgent(detection) else 0,

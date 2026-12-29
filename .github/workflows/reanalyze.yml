@@ -39,6 +39,10 @@ on:
         description: "Re-extract rows with operating hurdles scored by an older prompt (milestone goals)"
         type: boolean
         default: false
+      ids:
+        description: "Re-extract only these filing ids (comma-separated). Ignores the dates above."
+        required: false
+        default: ""
 
 concurrency:
   # Context building calls SEC; never overlap the daily job's rate limit.
@@ -74,7 +78,8 @@ jobs:
             ${{ github.event.inputs.no_judge == 'true' && '--no-judge' || '' }} \
             ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }} \
             ${{ github.event.inputs.market_targets == 'true' && '--market-targets' || '' }} \
-            ${{ github.event.inputs.milestones == 'true' && '--milestones' || '' }}
+            ${{ github.event.inputs.milestones == 'true' && '--milestones' || '' }} \
+            ${{ github.event.inputs.ids && format('--ids {0}', github.event.inputs.ids) || '' }}
 
       - name: Price outcomes for anything newly flagged
         if: ${{ always() && github.event.inputs.dry_run != 'true' }}

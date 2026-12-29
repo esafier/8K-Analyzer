@@ -371,6 +371,41 @@ def test_sale_alone_or_after_exit_is_still_single_trigger():
     assert "VALUE_EXTRACTION" in types_of(result)
 
 
+def test_sale_after_exit_wordings_are_not_single_trigger():
+    for wording in (
+        "Full vesting if a Change of Control occurs within 3 months after her separation from service",
+        "Awards vest if a change in control is consummated within three months of his resignation",
+        "Vests in full if a change in control occurs within 90 days following termination of employment",
+    ):
+        result = signals.detect(facts(comp_events=[comp_event(
+            has_single_trigger_cic=True, vesting_schedule=wording)]))
+        assert "VALUE_EXTRACTION" not in types_of(result), wording
+
+
+def test_guard_does_not_hide_a_real_single_trigger():
+    """Each of these pays on the sale alone and only mentions an exit nearby."""
+    for value, vesting in (
+        ("All unvested equity accelerates upon a change in control",
+         "Following termination, options remain exercisable for 90 days"),
+        ("", "All awards vest upon a change in control, with salary continuation following termination"),
+        ("", "Awards vest on a change in control following which no termination is required"),
+        ("", "Single-trigger vesting on change in control and exercisable within 3 months following termination"),
+        ("", "Vests upon a change in control following the termination of the merger lock-up"),
+    ):
+        result = signals.detect(facts(comp_events=[comp_event(
+            has_single_trigger_cic=True, grant_value=value, vesting_schedule=vesting)]))
+        assert "VALUE_EXTRACTION" in types_of(result), vesting
+
+
+def test_gross_up_on_a_sale_after_exit_award_still_fires():
+    result = signals.detect(facts(comp_events=[comp_event(
+        has_single_trigger_cic=True, has_tax_gross_up=True,
+        vesting_schedule="Full vesting if a change in control occurs within three months "
+                         "following termination.")]))
+    sig = next(s for s in result.signals if s.type == "VALUE_EXTRACTION")
+    assert sig.data["reasons"] == ["tax gross-up"]
+
+
 def test_plain_single_trigger_wording_still_fires():
     result = signals.detect(facts(comp_events=[comp_event(
         has_single_trigger_cic=True,

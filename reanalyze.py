@@ -21,6 +21,8 @@
 # award pays on (milestone_goals), which MILESTONE_CONVICTION reads. Older
 # rows only have a free-text sentence the detector deliberately won't parse.
 #
+# --ids re-extracts named rows, for a filing whose stored facts are wrong.
+#
 # Runs through pipeline.analyze_filing, the single analysis path (CLAUDE.md).
 import argparse
 import sys
@@ -75,6 +77,19 @@ def rows_stale_milestones(since=None, until=None, limit=0):
                    ['%"operating_hurdles": "%', '%"milestone_goals"%'], since, until, limit)
 
 
+def rows_by_id(ids):
+    """Named rows, whatever version scored them.
+
+    For a filing whose stored facts turned out wrong (Lyft, 2026-12-22: a
+    double trigger extracted as single). rescore.py can only re-rank the facts
+    it finds; this re-reads the filing, so facts, summary and verdict are all
+    rewritten by the current prompt.
+    """
+    ids = [int(i) for i in ids]
+    marks = ", ".join([db._placeholder()] * len(ids))
+    return _select([f"id IN ({marks})"], ids)
+
+
 def _select(conditions, params, since=None, until=None, limit=0):
     """8-K rows with stored text matching `conditions`, newest first."""
     conn = db.get_connection()
@@ -104,8 +119,15 @@ def _select(conditions, params, since=None, until=None, limit=0):
 
 
 def run(since=None, until=None, limit=0, dry_run=False, allow_judge=True,
-        apply_universe=True, workers=1, market_targets=False, milestones=False):
-    if milestones:
+        apply_universe=True, workers=1, market_targets=False, milestones=False,
+        ids=None):
+    if ids:
+        # Named by hand, so no date window and no universe gate.
+        rows = rows_by_id(ids)
+        label = "named filings"
+        since = until = None
+        apply_universe = False
+    elif milestones:
         rows = rows_stale_milestones(since, until, 0)
         label = "operating-hurdle filings extracted without milestone goals"
         apply_universe = False  # already in the feed, as for market targets
@@ -251,6 +273,9 @@ def main():
     parser.add_argument("--milestones", action="store_true",
                         help="re-extract rows with operating hurdles scored by an older "
                              "prompt (structured goals for MILESTONE_CONVICTION)")
+    parser.add_argument("--ids",
+                        help="comma-separated filing ids to re-extract with the current "
+                             "prompt, whatever scored them before (ignores the date window)")
     parser.add_argument("--no-judge", action="store_true",
                         help="detectors only — no judge calls. For history: about a "
                              "third of the cost, and it grades the detectors on their own")
@@ -258,7 +283,8 @@ def main():
     stats = run(since=args.since, until=args.until, limit=args.limit, dry_run=args.dry_run,
                 allow_judge=not args.no_judge, apply_universe=not args.all,
                 workers=args.workers, market_targets=args.market_targets,
-                milestones=args.milestones)
+                milestones=args.milestones,
+                ids=[i for i in (args.ids or "").split(",") if i.strip()])
     return 2 if stats.get("stopped") else 0
 
 

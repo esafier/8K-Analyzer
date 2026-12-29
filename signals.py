@@ -542,19 +542,27 @@ def _detect_restatement_context(facts, context):
 # severance-plan tail as single-trigger on exactly this wording, and the flag
 # alone put a "value extraction" badge on an orderly, planned exit.
 #
-# Deliberately narrow: no "or" between the two halves, because "upon a change
-# in control during the transition period, or within three months after a
-# termination" (Fastly, 2026-11-04) really does pay on the sale alone.
+# Deliberately narrow, because a wrong match hides a real single trigger and a
+# missed one only leaves the flag as extraction set it:
+# - "within" must sit between the sale and the exit, so "vests on a change in
+#   control, with salary continuation following termination" still fires;
+# - no "or"/"and" in between: "upon a change in control during the transition
+#   period, or within three months after a termination" (Fastly, 2026-11-04)
+#   really does pay on the sale alone;
+# - each field is read on its own, so a sale in one and an exit in the other
+#   never add up to a match.
+_GAP = r"(?:(?!\b(?:or|and)\b)[^.;])"
 _CIC_AFTER_EXIT = re.compile(
-    r"change (?:in|of) control\b(?:(?!\bor\b)[^.;]){0,60}?\b(?:following|after)\b"
-    r"(?:(?!\bor\b)[^.;]){0,40}?\b(?:terminat\w+|separation|departure)\b",
+    r"change (?:in|of) control\b" + _GAP + r"{0,60}?\bwithin\b" + _GAP + r"{0,40}?"
+    r"\b(?:following|after|of)\b" + _GAP + r"{0,30}?"
+    r"\b(?:terminat\w+|separation|departure|resignation)\b",
     re.IGNORECASE)
 
 
 def _cic_needs_exit(event):
     """Whether the event's own words say the sale must follow the person's exit."""
-    text = " ".join(str(event.get(key) or "") for key in ("grant_value", "vesting_schedule"))
-    return bool(_CIC_AFTER_EXIT.search(text))
+    return any(_CIC_AFTER_EXIT.search(str(event.get(key) or ""))
+               for key in ("grant_value", "vesting_schedule"))
 
 
 def _detect_value_extraction(facts, context):

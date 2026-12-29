@@ -217,6 +217,7 @@ python rescore.py --dry-run                  # re-rank stored filings after a de
 python rescore.py --judge --since YYYY-MM-DD --dry-run  # count unjudged candidates before paying
 python reanalyze.py --since YYYY-MM-DD --dry-run  # find rows the pipeline never scored
 python reanalyze.py --milestones --dry-run   # rows whose milestone goals an older prompt flattened to text
+python reanalyze.py --ids 12054 --dry-run    # re-read named rows whose stored facts are wrong (paid without --dry-run)
 python bakeoff.py --n 50 --judge-n 20        # compare models on stored filings (spends ~$1)
 python backtest.py --days 30 --dry-run       # cost estimate first, always
 python form4.py --date YYYY-MM-DD --dry-run --no-judge   # Form 4 scan, no spend

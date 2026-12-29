@@ -220,7 +220,7 @@ Set it false whenever the benefit also needs the person's employment to end. Tha
 
 Also false when awards accelerate at a change of control only if the acquirer does not assume, continue or replace them. That is standard plan protection, not a single trigger.
 
-The words "change in control" appearing in an award or a severance plan are not the event. Ask whether a person who keeps their job through the sale gets the acceleration. If not, it is false.
+The words "change in control" appearing in an award or a severance plan are not the event. Ask whether a person who keeps their job through the sale, with awards the acquirer has taken over, gets the acceleration. If not, it is false.
 
 **is_retention_award** — true when the filing calls it retention, transformation, special, or similar.
 
