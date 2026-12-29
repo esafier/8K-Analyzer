@@ -374,7 +374,8 @@ def test_sale_alone_or_after_exit_is_still_single_trigger():
 def test_sale_after_exit_wordings_are_not_single_trigger():
     for wording in (
         "Full vesting if a Change of Control occurs within 3 months after her separation from service",
-        "Awards vest if a change in control is consummated within three months of his resignation",
+        "Awards vest if a change in control is consummated within three (3) months following his resignation",
+        "Full vesting only if a change in control of the Company occurs within three months following the date of her termination",
         "Vests in full if a change in control occurs within 90 days following termination of employment",
     ):
         result = signals.detect(facts(comp_events=[comp_event(
@@ -391,6 +392,16 @@ def test_guard_does_not_hide_a_real_single_trigger():
         ("", "Awards vest on a change in control following which no termination is required"),
         ("", "Single-trigger vesting on change in control and exercisable within 3 months following termination"),
         ("", "Vests upon a change in control following the termination of the merger lock-up"),
+        ("", "All unvested options vest upon a change in control, remaining exercisable within 90 days following termination"),
+        ("", "Single-trigger vesting on change in control, options exercisable within 3 months after termination of employment"),
+        ("", "RSUs vest in full upon a change in control, settled within 30 days following the executive's separation from service"),
+        ("", "All equity accelerates upon a change in control (options exercisable within 12 months after termination)"),
+        ("", "50% vests upon a change in control, the balance within 12 months following termination"),
+        ("", "Cash payment on change in control, paid within 60 days after separation"),
+        ("", "Awards vest on a change in control within 2 years of grant with no requirement of termination"),
+        ("", "Vests if a change in control occurs within 2 years after grant, with no termination required"),
+        ("", "Effective immediately prior to and contingent upon a Change in Control during the Transition "
+             "Period, or within three months after a qualifying termination before the Retirement Date."),
     ):
         result = signals.detect(facts(comp_events=[comp_event(
             has_single_trigger_cic=True, grant_value=value, vesting_schedule=vesting)]))

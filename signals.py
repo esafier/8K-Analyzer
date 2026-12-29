@@ -543,19 +543,20 @@ def _detect_restatement_context(facts, context):
 # alone put a "value extraction" badge on an orderly, planned exit.
 #
 # Deliberately narrow, because a wrong match hides a real single trigger and a
-# missed one only leaves the flag as extraction set it:
-# - "within" must sit between the sale and the exit, so "vests on a change in
-#   control, with salary continuation following termination" still fires;
-# - no "or"/"and" in between: "upon a change in control during the transition
-#   period, or within three months after a termination" (Fastly, 2026-11-04)
-#   really does pay on the sale alone;
-# - each field is read on its own, so a sale in one and an exit in the other
-#   never add up to a match.
-_GAP = r"(?:(?!\b(?:or|and)\b)[^.;])"
+# missed one only leaves the flag as extraction set it. The sale itself must
+# be what happens "within" the period, and the period must run from the exit:
+# "change in control occurs within three months following [her] termination".
+# Anything looser matched awards that pay on the sale alone and only mention
+# an exit nearby ("vest upon a change in control, exercisable within 90 days
+# following termination"; Fastly, 2026-11-04: "upon a Change in Control during
+# the Transition Period, or within three months after a termination").
+# Each field is read on its own, so the two halves never add up across fields.
 _CIC_AFTER_EXIT = re.compile(
-    r"change (?:in|of) control\b" + _GAP + r"{0,60}?\bwithin\b" + _GAP + r"{0,40}?"
-    r"\b(?:following|after|of)\b" + _GAP + r"{0,30}?"
-    r"\b(?:terminat\w+|separation|departure|resignation)\b",
+    r"change (?:in|of) control\s+(?:of the company\s+)?"
+    r"(?:occurs|is consummated|closes|takes place|happens)\s+within\s+"
+    r"[\w\s()-]{1,30}?\s+(?:following|after)\s+(?:the\s+)?(?:date\s+of\s+)?"
+    r"(?:(?:her|his|their|the|such|a|an|any)\s+)?(?:(?:qualifying|involuntary)\s+)?"
+    r"(?:terminat\w+|separation|departure|resignation)\b",
     re.IGNORECASE)
 
 

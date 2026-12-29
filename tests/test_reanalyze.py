@@ -267,3 +267,22 @@ def test_ids_mode_dry_run_spends_nothing(tmp_sqlite_db, monkeypatch):
     monkeypatch.setattr("reanalyze.analyze_filing",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("paid")))
     assert reanalyze.run(ids=[named], dry_run=True)["candidates"] == 1
+
+
+def test_ids_mode_fails_loudly_on_an_unknown_id(tmp_sqlite_db):
+    with pytest.raises(ValueError):
+        reanalyze.run(ids=["999999"], dry_run=True)
+
+
+def test_reread_found_irrelevant_clears_what_the_old_read_left(tmp_sqlite_db, monkeypatch):
+    named = _insert("i-4", pipeline_version="v4.7-signals")
+    database.update_filing_fields(named, top_signal="old thesis", urgent=1,
+                                  signal_types="VALUE_EXTRACTION", judge_json="{}")
+    monkeypatch.setattr("reanalyze.analyze_filing",
+                        lambda *a, **k: _result(relevant=False))
+    reanalyze.run(ids=[named])
+
+    row = dict(database.get_filing_by_id(named))
+    assert row["triage_verdict"] == "PASS"
+    assert (row["top_signal"], row["signal_types"], row["judge_json"], row["urgent"]) == \
+           (None, None, None, 0)

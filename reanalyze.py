@@ -124,6 +124,10 @@ def run(since=None, until=None, limit=0, dry_run=False, allow_judge=True,
     if ids:
         # Named by hand, so no date window and no universe gate.
         rows = rows_by_id(ids)
+        missing = sorted({int(i) for i in ids} - {r["id"] for r in rows})
+        if missing:
+            # A typo must not finish green having re-read nothing.
+            raise ValueError(f"no 8-K row with stored text for id(s) {missing}")
         label = "named filings"
         since = until = None
         apply_universe = False
@@ -216,9 +220,13 @@ def run(since=None, until=None, limit=0, dry_run=False, allow_judge=True,
             # Kept, not deleted — the archive at /all should still show it —
             # but stamped as seen, so a rerun or the next chunk of a history
             # backfill doesn't pay to extract it again.
+            # A row scored before can reach here (--ids, --market-targets): what
+            # the old read left behind must not outlive it.
             update_filing_fields(
                 row["id"], pipeline_version=PIPELINE_VERSION, triage_verdict="PASS",
                 signal_score=0, relevant_reason=result.fields.get("relevant_reason"),
+                top_signal=None, signals_json=None, signal_types=None, urgent=0,
+                judge_json=None,
             )
             with lock:
                 counts["irrelevant"] += 1
@@ -280,6 +288,9 @@ def main():
                         help="detectors only — no judge calls. For history: about a "
                              "third of the cost, and it grades the detectors on their own")
     args = parser.parse_args()
+    if args.ids is not None and not [i for i in args.ids.split(",") if i.strip()]:
+        # Falling through would start the default, paid run over the window.
+        parser.error("--ids was given but names no filing id")
     stats = run(since=args.since, until=args.until, limit=args.limit, dry_run=args.dry_run,
                 allow_judge=not args.no_judge, apply_universe=not args.all,
                 workers=args.workers, market_targets=args.market_targets,
