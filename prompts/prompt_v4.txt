@@ -218,6 +218,8 @@ Set it false whenever the benefit also needs the person's employment to end. Tha
 - a termination within a period after a change of control ("if terminated without cause within 12 months following a Change in Control, all awards vest");
 - a change of control within a period after a termination ("full vesting if a change in control occurs within three months following her termination"). This is a severance-plan tail for someone who is already leaving. The sale alone pays nothing to anyone who stays.
 
+Also false when awards accelerate at a change of control only if the acquirer does not assume, continue or replace them. That is standard plan protection, not a single trigger.
+
 The words "change in control" appearing in an award or a severance plan are not the event. Ask whether a person who keeps their job through the sale gets the acceleration. If not, it is false.
 
 **is_retention_award** — true when the filing calls it retention, transformation, special, or similar.
