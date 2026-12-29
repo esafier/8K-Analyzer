@@ -48,3 +48,24 @@ Patterns from corrections and mistakes on this project. Read at session start.
   reason to read a filing unless something in *this* filing triggers it.
 - **Linux-only strftime (`%-I`) raises on Windows** and surfaces as a 500 in a
   template. Use portable directives and strip in Python.
+- **A wrong headline can start in the stored facts, not in the judge.**
+  Lyft (2026-12-22) was called a "single-trigger payout" because extraction
+  set `has_single_trigger_cic` on "full vesting if a change in control occurs
+  within three months following termination". That needs the exit and a
+  sale: a double trigger. Before rewording the judge, read the row's stored
+  `structured_summary` and `signals_json` against the filing text.
+- **A re-score cannot repair wrong facts.** `rescore.py` re-ranks whatever
+  facts are stored and never rewrites `summary`. To correct a mis-extracted
+  row, fix the prompt, then re-read that row:
+  `.github/workflows/reanalyze.yml` with `ids`.
+- **Don't guard an extraction flag with a regex over model-written text.**
+  Three independent checks each found wordings that pay on the sale alone
+  and that the guard would have hidden ("vest upon a change in control,
+  exercisable within 90 days following termination"; a spin-off called "the
+  Separation"). It was removed. If a code guard is needed, add a structured
+  field to extraction instead.
+- **Opening `/filing/<id>` on the live site marks it read.** Checking pages
+  by fetching them changes the user's read marks. Read the database instead.
+- **Keep scratch scripts out of a folder that holds `re.py` or other stdlib
+  names.** A stray `re.py` in the scratchpad shadowed the standard library
+  and killed an unrelated script at import.
