@@ -1285,7 +1285,7 @@ def backfill():
         thread.daemon = True
         thread.start()
 
-        model_label = model or "GPT-5.4-nano"
+        model_label = model or "the default model"
         flash(f"Backfill started for {start_date} to {end_date} using {model_label}. This runs in the background — refresh the main page to see new filings as they appear.", "success")
         return redirect(url_for("index"))
 
@@ -1492,7 +1492,7 @@ def retry_missing_summaries():
     thread.start()
 
     date_label = f"{date_from} to {date_to}" if date_from and date_to else "all dates"
-    model_label = model or "GPT-5.4-nano"
+    model_label = model or "the default model"
     flash(f"Retry started for filings missing summaries ({date_label}, {model_label}). "
           f"If SEC is rate-limiting, the job now waits out the block instead of failing — "
           f"it can pause for several minutes at a time. Watch the logs.", "success")
@@ -1575,14 +1575,14 @@ def clear_market_cap_cache():
 def run_backfill(start_date, end_date, model=None):
     """Background task: fetch, filter, summarize, and store filings.
     This is the main pipeline that ties all the pieces together.
-    Pass model="gpt-5.4" to use the premium model for this backfill.
+    Pass model="gpt-6.2-sol" to use a stronger model for this backfill.
 
     NOTE: flush=True on every print() — Gunicorn runs with buffered stdout,
     so without it the daemon thread's output never appears in Render logs."""
     run_id = None
     try:
         import sys
-        model_label = model or "GPT-5.4-nano"
+        model_label = model or "the default model"
         print(f"\n--- Starting backfill: {start_date} to {end_date} (model: {model_label}) ---", flush=True)
 
         # Create a tracking record so we can see stats when this finishes

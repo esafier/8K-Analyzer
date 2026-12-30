@@ -147,7 +147,8 @@ API_NINJAS_KEY = os.environ.get("API_NINJAS_KEY", "")
 #   gpt-5.6-terra  $2.00 / $12.00 — judge default
 #   gpt-6.1-sol    $2.00 / $10.00 — judge candidate (no Flex tier yet)
 #   gpt-6.1-terra  $1.00 / $5.00  — judge candidate
-#   gpt-6-astra    $10.00 / $50.00 — premium: on-demand deep analysis only
+#   gpt-6.2-sol    $2.00 / $10.00 — on-demand signal analysis (no Flex tier)
+#   gpt-6.3-astra  $8.00 / $40.00 — premium: on-demand deep analysis only
 #
 # Bake-off, 2026-10-26, 50 stored 8-Ks and 20 judge candidates:
 # - gpt-6-luna matched gpt-5.6-luna's verdict on 49 of 50 at about half
@@ -161,7 +162,7 @@ API_NINJAS_KEY = os.environ.get("API_NINJAS_KEY", "")
 # All three are env-overridable so the deployed models can change from the
 # Render dashboard without a redeploy.
 LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-6-luna")
-LLM_MODEL_PREMIUM = os.environ.get("LLM_MODEL_PREMIUM", "gpt-6-astra")
+LLM_MODEL_PREMIUM = os.environ.get("LLM_MODEL_PREMIUM", "gpt-6.3-astra")
 LLM_MODEL_JUDGE = os.environ.get("LLM_MODEL_JUDGE", "gpt-5.6-terra")
 
 # OpenAI service tier for pipeline calls. "flex" is billed at half the
