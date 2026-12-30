@@ -145,10 +145,10 @@ API_NINJAS_KEY = os.environ.get("API_NINJAS_KEY", "")
 # Per 1M input/output tokens, standard (Flex is half):
 #   gpt-6-luna     $0.10 / $0.50  — extraction default
 #   gpt-5.6-terra  $2.00 / $12.00 — judge default
-#   gpt-6.1-sol    $2.00 / $10.00 — judge candidate (no Flex tier yet)
+#   gpt-6.1-sol    $2.00 / $10.00 — judge candidate (has a Flex tier now)
 #   gpt-6.1-terra  $1.00 / $5.00  — judge candidate
 #   gpt-6.2-sol    $2.00 / $10.00 — on-demand signal analysis (no Flex tier)
-#   gpt-6.3-astra  $8.00 / $40.00 — premium: on-demand deep analysis only
+#   gpt-6.3-astra  $8.00 / $40.00 — premium: llm.deep_analyze, which no page calls today
 #
 # Bake-off, 2026-10-26, 50 stored 8-Ks and 20 judge candidates:
 # - gpt-6-luna matched gpt-5.6-luna's verdict on 49 of 50 at about half

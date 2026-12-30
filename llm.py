@@ -188,7 +188,7 @@ def classify_and_summarize(filing_text, prompt_file=None, model=None):
         filing_text: The plain text content of the 8-K filing
         prompt_file: Which prompt file to use (default: ACTIVE_PROMPT from config)
         model: Which model to use (default: LLM_MODEL from config). Pass a model
-               name like "gpt-6.2-sol" to override for premium analysis.
+               name like "gpt-6.1-sol" to override for premium analysis.
 
     Returns:
         Dictionary with keys: relevant, category, subcategory, summary

@@ -1575,7 +1575,7 @@ def clear_market_cap_cache():
 def run_backfill(start_date, end_date, model=None):
     """Background task: fetch, filter, summarize, and store filings.
     This is the main pipeline that ties all the pieces together.
-    Pass model="gpt-6.2-sol" to use a stronger model for this backfill.
+    Pass model="gpt-6.1-sol" to use a stronger model for this backfill.
 
     NOTE: flush=True on every print() — Gunicorn runs with buffered stdout,
     so without it the daemon thread's output never appears in Render logs."""
