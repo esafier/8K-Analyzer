@@ -144,10 +144,11 @@ API_NINJAS_KEY = os.environ.get("API_NINJAS_KEY", "")
 #
 # Per 1M input/output tokens, standard (Flex is half):
 #   gpt-6-luna     $0.10 / $0.50  — extraction default
-#   gpt-5.6-terra  $2.00 / $12.00 — judge default
-#   gpt-6.1-sol    $2.00 / $10.00 — judge candidate (has a Flex tier now)
+#   gpt-6.2-sol    $2.00 / $10.00 — judge default, and on-demand signal
+#                                   analysis (no Flex tier, so full price)
+#   gpt-5.6-terra  $2.00 / $12.00 — the judge until 2026-12-30
+#   gpt-6.1-sol    $2.00 / $10.00 — judge candidate (has a Flex tier)
 #   gpt-6.1-terra  $1.00 / $5.00  — judge candidate
-#   gpt-6.2-sol    $2.00 / $10.00 — on-demand signal analysis (no Flex tier)
 #   gpt-6.3-astra  $8.00 / $40.00 — premium: llm.deep_analyze, which no page calls today
 #
 # Bake-off, 2026-10-26, 50 stored 8-Ks and 20 judge candidates:
@@ -159,11 +160,25 @@ API_NINJAS_KEY = os.environ.get("API_NINJAS_KEY", "")
 #   judge that escalates more is a precision risk until the user's labels
 #   say the escalations were right.
 #
+# Bake-off, 2026-12-30, same sizes, with gpt-6.2-sol added:
+# - The judge moved to gpt-6.2-sol. Of the 20 it passed 7, monitored 8 and
+#   sent 5 to DEEP_LOOK, against 9 / 8 / 3 for gpt-5.6-terra. The two GPT-6.1
+#   judges still sent 9 of 20 to DEEP_LOOK.
+# - It disagreed with gpt-5.6-terra on 8 of 20 (six raised, two lowered).
+#   Only two of the eight carry a user label, both "signal": Nu Skin, which
+#   gpt-5.6-terra passed and gpt-6.2-sol surfaced, and CTS, which both
+#   surfaced. Thin evidence, so watch the DEEP_LOOK rate against new labels.
+# - Cost per judgment: about $0.013, against about $0.009 for gpt-5.6-terra
+#   on Flex, so roughly 40% more. gpt-6.2-sol has no Flex tier; it writes
+#   about half as many output tokens (303 vs 695), which narrows the gap.
+#   bakeoff.py printed $0.018 for gpt-5.6-terra because it prices every
+#   judge call at standard: judge.judge() drops the service tier.
+#
 # All three are env-overridable so the deployed models can change from the
 # Render dashboard without a redeploy.
 LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-6-luna")
 LLM_MODEL_PREMIUM = os.environ.get("LLM_MODEL_PREMIUM", "gpt-6.3-astra")
-LLM_MODEL_JUDGE = os.environ.get("LLM_MODEL_JUDGE", "gpt-5.6-terra")
+LLM_MODEL_JUDGE = os.environ.get("LLM_MODEL_JUDGE", "gpt-6.2-sol")
 
 # OpenAI service tier for pipeline calls. "flex" is billed at half the
 # standard rate in exchange for slower answers and an occasional "busy"
@@ -196,7 +211,7 @@ ACTIVE_PROMPT = os.environ.get("ACTIVE_PROMPT", "prompt_v4.txt")
 # Stamped onto every filing the pipeline analyzes. Bump it whenever a prompt
 # or the signal weights change, so a ranking regression can be traced to the
 # generation that produced it instead of being argued about.
-PIPELINE_VERSION = "v4.8-signals"
+PIPELINE_VERSION = "v4.9-signals"
 
 # Filing text is capped before it reaches a model. Exhibits push documents to
 # 120k characters; the judge does not need all of it and paying for it on
